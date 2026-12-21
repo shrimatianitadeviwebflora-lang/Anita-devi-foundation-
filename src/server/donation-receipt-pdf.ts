@@ -153,7 +153,7 @@ export async function donationReceiptPdf({
   textRight("SHRIMATI ANITA DEVI FOUNDATION", rightEdge, 782, 14.5, bold, ink);
   textRight("REGISTERED NGO  |  HELP NEEDY PEOPLE", rightEdge, 767, 8.5, bold, green);
   textRight(
-    "Reg. No: U85300BR2022NPL055854  |  DARPAN ID: BR/2022/0324165  |  PAN: ABHCS6171P",
+    "Reg. No: BR/2022/055854  |  PAN: ABHCS6171P  |  DARPAN ID: BR/2022/0324165",
     rightEdge,
     753,
     7.5,
