@@ -692,37 +692,36 @@ describe("Website end-to-end flows", () => {
     }
   });
 
-  it("uses top-level hosted checkout on mobile browsers so UPI apps open directly from Chrome", async () => {
-    const submitted: { action: string; fields: Record<string, string> }[] = [];
-    const submitSpy = vi
-      .spyOn(HTMLFormElement.prototype, "submit")
-      .mockImplementation(function mockSubmit(this: HTMLFormElement) {
-        const fields: Record<string, string> = {};
-        for (const el of Array.from(this.elements)) {
-          if (el instanceof HTMLInputElement && el.name) {
-            fields[el.name] = el.value;
-          }
-        }
-        submitted.push({ action: this.action, fields });
-      });
-    const uaSpy = vi
-      .spyOn(navigator, "userAgent", "get")
-      .mockReturnValue(
-        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36",
-      );
-    const sdk = vi.fn();
-    const api = vi.fn(async () =>
+  it.each([
+    "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1",
+  ])("opens Standard Checkout in place on mobile (%s)", async (userAgent) => {
+    const submitSpy = vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(() => {});
+    const uaSpy = vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+    const open = vi.fn();
+    const options: ConstructorParameters<NonNullable<Window["Razorpay"]>>[0][] = [];
+    const api = vi.fn(async (url: string) =>
       Response.json({
         amount: 50100,
         reference: "ADF-mobile-test",
         cause: "food",
         orderId: "order_mobile123",
         key: "rzp_live_mobilekey",
-        status: "created",
+        status: url.endsWith("/create") ? "created" : "cancelled",
       }),
     );
     vi.stubGlobal("fetch", api);
-    vi.stubGlobal("Razorpay", sdk);
+    vi.stubGlobal(
+      "Razorpay",
+      class {
+        constructor(option: (typeof options)[number]) {
+          options.push(option);
+        }
+        open = open;
+        close() {}
+        on() {}
+      },
+    );
     try {
       await renderAt("/donate");
       await screen.findByRole("heading", { name: /Support our Mission/i });
@@ -735,25 +734,21 @@ describe("Website end-to-end flows", () => {
       fireEvent.change(form.getByLabelText(/Mobile number/), { target: { value: "9876543210" } });
       fireEvent.click(form.getByRole("button", { name: "Donate ₹501" }));
 
-      await waitFor(() => expect(submitted).toHaveLength(1));
-      expect(sdk).not.toHaveBeenCalled();
-      expect(submitted[0]!.action).toBe("https://api.razorpay.com/v1/checkout/embedded");
-      expect(submitted[0]!.fields).toMatchObject({
-        key_id: "rzp_live_mobilekey",
+      await waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+      expect(options[0]).toMatchObject({
+        key: "rzp_live_mobilekey",
         order_id: "order_mobile123",
-        "prefill[name]": "Asha Devi",
-        "prefill[email]": "asha@example.org",
-        "prefill[contact]": "+919876543210",
-        webview_intent: "true",
-        redirect: "true",
+        prefill: { name: "Asha Devi", email: "asha@example.org", contact: "+919876543210" },
       });
-      expect(submitted[0]!.fields).not.toHaveProperty("prefill[method]");
-      expect(submitted[0]!.fields["callback_url"]).toMatch(
-        /\/api\/donations\/callback\?next=%2Fdonate$/,
-      );
-      expect(submitted[0]!.fields["cancel_url"]).toBe(submitted[0]!.fields["callback_url"]);
-      fireEvent.click(screen.getByRole("button", { name: "Close and check status" }));
+      expect(options[0]).not.toHaveProperty("callback_url");
+      expect(submitSpy).not.toHaveBeenCalled();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      act(() => options[0]!.modal.ondismiss());
       await screen.findByText("Payment incomplete");
+      expect(api.mock.calls.map(([url]) => url)).toEqual([
+        "/api/donations/create",
+        "/api/donations/status",
+      ]);
     } finally {
       submitSpy.mockRestore();
       uaSpy.mockRestore();
@@ -761,19 +756,8 @@ describe("Website end-to-end flows", () => {
     }
   });
 
-  it("falls back to top-level hosted checkout on desktop when checkout.js fails to load", async () => {
-    const submitted: { action: string; fields: Record<string, string> }[] = [];
-    const submitSpy = vi
-      .spyOn(HTMLFormElement.prototype, "submit")
-      .mockImplementation(function mockSubmit(this: HTMLFormElement) {
-        const fields: Record<string, string> = {};
-        for (const el of Array.from(this.elements)) {
-          if (el instanceof HTMLInputElement && el.name) {
-            fields[el.name] = el.value;
-          }
-        }
-        submitted.push({ action: this.action, fields });
-      });
+  it("offers an on-site retry when the checkout script fails to load", async () => {
+    const submitSpy = vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(() => {});
     const appendSpy = vi.spyOn(document.head, "appendChild").mockImplementation((node) => {
       if (node instanceof HTMLScriptElement && node.src.includes("checkout.razorpay.com")) {
         queueMicrotask(() => node.onerror?.(new Event("error")));
@@ -803,14 +787,9 @@ describe("Website end-to-end flows", () => {
       fireEvent.change(form.getByLabelText(/Mobile number/), { target: { value: "9876543210" } });
       fireEvent.click(form.getByRole("button", { name: "Donate ₹501" }));
 
-      await waitFor(() => expect(submitted).toHaveLength(1));
-      expect(submitted[0]!.action).toBe("https://api.razorpay.com/v1/checkout/embedded");
-      expect(submitted[0]!.fields).toMatchObject({
-        key_id: "rzp_live_desktopkey",
-        order_id: "order_fallback123",
-        webview_intent: "true",
-        redirect: "true",
-      });
+      await screen.findByRole("heading", { name: "Checkout couldn’t open" });
+      expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+      expect(submitSpy).not.toHaveBeenCalled();
     } finally {
       appendSpy.mockRestore();
       submitSpy.mockRestore();

@@ -1,7 +1,6 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import * as Dialog from "@radix-ui/react-dialog";
-import { useRouterState } from "@tanstack/react-router";
 import { CircleCheck, Clock3, Download, LoaderCircle, ShieldCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { causeById, getOrg, org } from "@/content/site";
@@ -10,19 +9,12 @@ import { formatINR } from "@/lib/donation-rules";
 import { useI18n } from "@/lib/i18n";
 import type { PaymentProof, PaymentResult } from "@/lib/payment";
 import { receiptDocument } from "./receipt";
-import {
-  isMobileCheckout,
-  loadCheckout,
-  paymentRequest,
-  sessionKey,
-  submitHostedCheckout,
-  type Session,
-} from "./checkout";
+import { loadCheckout, paymentRequest, sessionKey, type Session } from "./checkout";
 
 type Phase =
   | "missing"
   | "opening"
-  | "hosted"
+  | "checkout"
   | "checking"
   | "pending"
   | "complete"
@@ -51,11 +43,6 @@ export function PaymentStep({
   });
   const [phase, setPhase] = useState<Phase>(session.donor ? "opening" : "checking");
   const [record, setRecord] = useState<PaymentResult>();
-  const cancelRef = useRef<() => void>(() => {});
-  const openFullPageRef = useRef<() => void>(() => {});
-  const currentPath = useRouterState({ select: (s) => s.location.pathname });
-  const returnPathRef = useRef(currentPath);
-  returnPathRef.current = currentPath;
   useEffect(() => {
     const { token, donor } = session;
     const controller = new AbortController();
@@ -64,8 +51,7 @@ export function PaymentStep({
     let timer = 0,
       checks = 0,
       revision = 0;
-    let hosted = false,
-      redirected = false,
+    let checkoutOpen = false,
       finished = false,
       closed = false,
       confirmedBySdk = false;
@@ -75,9 +61,9 @@ export function PaymentStep({
       clearTimeout(timer);
       revision++;
     };
-    function endHosted() {
-      if (!hosted) return;
-      hosted = false;
+    function closeCheckout() {
+      if (!checkoutOpen) return;
+      checkoutOpen = false;
       try {
         gateway?.close();
       } catch {
@@ -89,7 +75,7 @@ export function PaymentStep({
       if (r.status === "captured" && r.receipt) {
         finished = true;
         stop();
-        endHosted();
+        closeCheckout();
         setPhase("complete");
         return true;
       }
@@ -98,7 +84,7 @@ export function PaymentStep({
     function schedule() {
       if (finished || signal.aborted) return;
       if (Date.now() >= until || checks >= 8) {
-        if (!hosted) setPhase("pending");
+        if (!checkoutOpen) setPhase("pending");
         return;
       }
       const delay = Math.min(15000, 1500 * 2 ** checks++);
@@ -108,7 +94,7 @@ export function PaymentStep({
       if (signal.aborted || finished) return;
       stop();
       const version = revision;
-      if (!hosted && !checks) setPhase("checking");
+      if (!checkoutOpen && !checks) setPhase("checking");
       try {
         const r = await paymentRequest(
           proof ? "verify" : "status",
@@ -117,7 +103,7 @@ export function PaymentStep({
           signal,
         );
         if (signal.aborted || version !== revision || display(r)) return;
-        if (!hosted && !confirmedBySdk) {
+        if (!checkoutOpen && !confirmedBySdk) {
           if (r.status === "expired") {
             setPhase("expired");
             return;
@@ -139,12 +125,12 @@ export function PaymentStep({
           return;
         }
       }
-      if (!hosted) setPhase("pending");
+      if (!checkoutOpen) setPhase("pending");
       schedule();
     }
     function checkoutEnded(proof?: PaymentProof) {
-      if (finished || signal.aborted || (!hosted && !proof)) return;
-      hosted = false;
+      if (finished || signal.aborted || (!checkoutOpen && !proof)) return;
+      checkoutOpen = false;
       closed = !proof;
       confirmedBySdk = !!proof;
       until = deadline();
@@ -157,10 +143,9 @@ export function PaymentStep({
         return;
       }
       setPhase("opening");
-      const mobile = isMobileCheckout();
       try {
         const [Razorpay, r] = await Promise.all([
-          mobile ? Promise.resolve(undefined) : loadCheckout().catch(() => undefined),
+          loadCheckout().catch(() => undefined),
           paymentRequest(
             action.type === "create" ? "create" : "status",
             token,
@@ -175,25 +160,8 @@ export function PaymentStep({
         }
         if (donor && (donor.amount * 100 !== r.amount || donor.cause !== r.cause))
           throw Error("mismatch");
-        const launchHosted = () => {
-          hosted = false;
-          redirected = true;
-          endHosted();
-          stop();
-          flushSync(() => setPhase("hosted"));
-          submitHostedCheckout({
-            key: r.key!,
-            orderId: r.orderId!,
-            name: org.name,
-            description: isHindi ? "दान" : "Donation",
-            image: new URL("/favicon.png", location.origin).href,
-            donor,
-            returnPath: returnPathRef.current,
-          });
-        };
-        openFullPageRef.current = launchHosted;
-        if (mobile || !Razorpay) {
-          launchHosted();
+        if (!Razorpay) {
+          setPhase("unavailable");
           return;
         }
         gateway = new Razorpay({
@@ -225,22 +193,22 @@ export function PaymentStep({
             checkoutEnded({ razorpay_order_id, razorpay_payment_id, razorpay_signature }),
         });
         // The host sheet is unmounted before opening the provider's own focus trap.
-        flushSync(() => setPhase("hosted"));
+        flushSync(() => setPhase("checkout"));
         timer = window.setTimeout(() => {
           if (signal.aborted) return;
-          hosted = true;
+          checkoutOpen = true;
           try {
             gateway?.on("payment.failed", () => {
-              if (hosted) {
-                endHosted();
+              if (checkoutOpen) {
+                closeCheckout();
                 closed = true;
                 void check();
               }
             });
             gateway?.open();
-            if (hosted) schedule();
+            if (checkoutOpen) schedule();
           } catch {
-            endHosted();
+            closeCheckout();
             setPhase("unavailable");
           }
         }, 0);
@@ -264,34 +232,21 @@ export function PaymentStep({
         resume();
       }
     }
-    function cancelCheckout() {
-      if (!hosted && !redirected) return;
-      redirected = false;
-      endHosted();
-      closed = true;
-      checks = 0;
-      until = deadline();
-      void check();
-    }
     function resume() {
-      if (finished || signal.aborted || (!hosted && !checks && !redirected)) return;
-      redirected = false;
+      if (finished || signal.aborted || (!checkoutOpen && !checks)) return;
       checks = 0;
       until = deadline();
       void check();
     }
     document.addEventListener("visibilitychange", visibility);
-    cancelRef.current = cancelCheckout;
     window.addEventListener("pageshow", resume);
     window.addEventListener("online", resume);
     void begin();
     return () => {
       controller.abort();
       stop();
-      endHosted();
+      closeCheckout();
       document.removeEventListener("visibilitychange", visibility);
-      cancelRef.current = () => {};
-      openFullPageRef.current = () => {};
       window.removeEventListener("pageshow", resume);
       window.removeEventListener("online", resume);
     };
@@ -408,52 +363,7 @@ export function PaymentStep({
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  if (phase === "hosted")
-    return (
-      <section className="fixed inset-0 z-[65] overflow-auto overscroll-contain bg-secondary px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-8 text-brand-ink">
-        <div className="mx-auto max-w-lg overflow-hidden rounded-2xl border bg-background">
-          <div className="flex items-center gap-3 border-b p-5">
-            <img src="/favicon.png" alt="" className="size-10" />
-            <div>
-              <p className="text-xs font-semibold text-muted-foreground">{foundation.name}</p>
-              <h2 className="font-display text-xl font-extrabold">
-                {t("Donation checkout", "दान का भुगतान")}
-              </h2>
-            </div>
-          </div>
-          <div className="space-y-4 p-5">
-            <div>
-              <p className="font-semibold">{purpose}</p>
-              <strong className="font-display text-3xl font-extrabold">{amount}</strong>
-            </div>
-            <p className="break-all text-sm text-muted-foreground">
-              {t("Order", "ऑर्डर")} · {record?.orderId}
-            </p>
-            <p
-              role="status"
-              className="flex items-center gap-2 rounded-xl bg-mint p-3 text-sm font-medium"
-            >
-              <ShieldCheck aria-hidden className="size-5 shrink-0 text-brand-action" />
-              {t("Complete your payment in Razorpay.", "Razorpay पर भुगतान पूरा करें।")}
-            </p>
-            <Button
-              variant="outline"
-              className="w-full border-brand-action/30 text-brand-action hover:bg-mint"
-              onClick={() => openFullPageRef.current()}
-            >
-              {t("Open UPI apps in full-page checkout", "UPI ऐप के लिए पूरा भुगतान पेज खोलें")}
-            </Button>
-            <Button
-              variant="ghost"
-              className="w-full text-brand-action"
-              onClick={() => cancelRef.current()}
-            >
-              {t("Close and check status", "बंद करें और स्थिति जाँचें")}
-            </Button>
-          </div>
-        </div>
-      </section>
-    );
+  if (phase === "checkout") return null;
   const [title, text] = messages[phase];
   return (
     <Dialog.Root
