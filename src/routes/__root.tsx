@@ -158,18 +158,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { rel: "icon", type: "image/png", href: "/favicon.png" },
         ...(isHindi
           ? [
-              { rel: "preconnect", href: "https://fonts.googleapis.com" },
-              {
-                rel: "preconnect",
-                href: "https://fonts.gstatic.com",
-                crossOrigin: "anonymous" as const,
-              },
-              {
-                rel: "stylesheet",
-                href: GOOGLE_HI_FONTS_URL,
-                "data-hi-fonts": "true",
-              },
-            ]
+            { rel: "preconnect", href: "https://fonts.googleapis.com" },
+            {
+              rel: "preconnect",
+              href: "https://fonts.gstatic.com",
+              crossOrigin: "anonymous" as const,
+            },
+            {
+              rel: "stylesheet",
+              href: GOOGLE_HI_FONTS_URL,
+              "data-hi-fonts": "true",
+            },
+          ]
           : []),
       ],
     };

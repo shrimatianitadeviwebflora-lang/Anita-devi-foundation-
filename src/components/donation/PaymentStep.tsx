@@ -83,14 +83,17 @@ export function PaymentStep({
     }
     function schedule() {
       if (finished || signal.aborted) return;
-      if (Date.now() >= until || checks >= 8) {
+      if (Date.now() >= until || checks >= (checkoutOpen ? 8 : 9)) {
         if (!checkoutOpen) setPhase("pending");
         return;
       }
-      const delay = Math.min(15000, 1500 * 2 ** checks++);
-      timer = window.setTimeout(() => void check(), delay);
+      // The popup can spend a while waiting for the donor. Check the ledger
+      // first and reconcile with Razorpay periodically if callbacks are missed.
+      const refresh = !checkoutOpen || checks % 3 === 2;
+      const delay = Math.min(15000, (checkoutOpen ? 2000 : 750) * 2 ** checks++);
+      timer = window.setTimeout(() => void check(undefined, refresh), delay);
     }
-    async function check(proof?: PaymentProof) {
+    async function check(proof?: PaymentProof, refresh = true) {
       if (signal.aborted || finished) return;
       stop();
       const version = revision;
@@ -99,7 +102,7 @@ export function PaymentStep({
         const r = await paymentRequest(
           proof ? "verify" : "status",
           token,
-          proof ?? { closed },
+          proof ?? (refresh ? { closed } : { refresh: false }),
           signal,
         );
         if (signal.aborted || version !== revision || display(r)) return;

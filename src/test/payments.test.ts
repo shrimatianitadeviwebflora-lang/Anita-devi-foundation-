@@ -152,6 +152,25 @@ describe("Donation API with provider fixtures and real SQLite transactions", () 
     expect(creates).toBe(1);
     expect((await post("create", { token, donor: { ...donor, amount: 200 } })).status).toBe(409);
   });
+  it("reads a webhook-confirmed receipt without querying Razorpay during checkout polling", async () => {
+    const { reference } = await create();
+    settle();
+    const provider = vi.mocked(fetch);
+    provider.mockClear();
+
+    const poll = () => post("status", { token, refresh: false });
+    expect(await (await poll()).json()).toMatchObject({ status: "created" });
+    expect(provider).not.toHaveBeenCalled();
+
+    expect((await deliver("payment.captured", { payment: { entity: payment } })).status).toBe(200);
+    expect(provider).toHaveBeenCalled();
+    provider.mockClear();
+    expect(await (await poll()).json()).toMatchObject({
+      status: "captured",
+      receipt: { number: reference, paymentId: payment.id },
+    });
+    expect(provider).not.toHaveBeenCalled();
+  });
   it("rejects foreign origins, invalid tax fields, bad amounts, and unknown tokens", async () => {
     expect(
       (await post("create", { token, donor }, { origin: "https://other.example" })).status,
@@ -313,6 +332,21 @@ describe("Donation API with provider fixtures and real SQLite transactions", () 
       email.alertMailboxId,
       email.receiptMailboxId,
     ]);
+  });
+  it("sends confirmation emails on verify without duplicating on later webhook", async () => {
+    mode = "live";
+    email = hostingerEmail;
+    await create();
+    settle();
+    const verified = await post("verify", proof);
+    expect(verified.status).toBe(200);
+    expect(await verified.json()).toMatchObject({ status: "captured" });
+    expect(emailRequests.map(({ mailbox }) => mailbox).sort()).toEqual([
+      email.alertMailboxId,
+      email.receiptMailboxId,
+    ]);
+    expect((await deliver("payment.captured", { payment: { entity: payment } })).status).toBe(200);
+    expect(emailRequests).toHaveLength(2);
   });
   it.each([undefined, "qa@example.org"])(
     "sends test email only to an explicit QA inbox (%s)",

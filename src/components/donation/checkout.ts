@@ -43,13 +43,31 @@ declare global {
   }
 }
 
+const checkoutScriptUrl = "https://checkout.razorpay.com/v1/checkout.js";
 let script: Promise<SDK> | undefined;
+
+export function preloadCheckout() {
+  if (
+    window.Razorpay ||
+    script ||
+    document.head.querySelector(`link[rel="preload"][href="${checkoutScriptUrl}"]`)
+  )
+    return;
+  const preload = document.createElement("link");
+  preload.rel = "preload";
+  preload.setAttribute("as", "script");
+  preload.href = checkoutScriptUrl;
+  preload.fetchPriority = "low";
+  document.head.append(preload);
+}
+
 export function loadCheckout(): Promise<SDK> {
   if (window.Razorpay) return Promise.resolve(window.Razorpay);
   return (script ??= new Promise<SDK>((resolve, reject) => {
     const tag = document.createElement("script");
-    tag.src = "https://checkout.razorpay.com/v1/checkout.js";
+    tag.src = checkoutScriptUrl;
     tag.async = true;
+    tag.fetchPriority = "high";
     const timer = window.setTimeout(failed, 12000);
     function failed() {
       window.clearTimeout(timer);

@@ -83,7 +83,7 @@ export async function sendDonationEmail(
     {
       method: "POST",
       redirect: "error",
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(8000),
       headers: {
         authorization: "Bearer " + config.apiKey,
         "content-type": "application/json",
@@ -97,5 +97,6 @@ export async function sendDonationEmail(
       }),
     },
   );
+  if (response.status !== 204) console.warn("Donation email rejected", kind, response.status);
   return response.status === 204;
 }

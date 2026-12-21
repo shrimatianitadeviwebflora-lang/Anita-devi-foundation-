@@ -204,12 +204,48 @@ async function reserve(c: Config, tokenHash: string, donor: DonationRequest) {
   return result(c, await bind(c, row, order));
 }
 
+async function sendConfirmationEmails(
+  c: Config,
+  row: RecordRow,
+  state: PaymentResult,
+  strict: boolean,
+) {
+  const receipt = state.receipt;
+  if (!receipt || !(c.email && (c.mode === "live" || c.email.testTo))) return;
+  try {
+    const email = c.email;
+    const donor = await readDonor(c, row);
+    const deliveries = await Promise.allSettled(
+      donationEmailKinds.map(async (kind) => {
+        const emailId = `donation-${kind}/${row.reference}`;
+        const now = Date.now();
+        const until = now + 60_000;
+        const claim = await c.ledger.claimEmail(emailId, now, until);
+        if (claim === "sent") return;
+        if (claim === "busy") throw Error("Donation email in progress");
+        const accepted = await sendDonationEmail(email, kind, donor.email, {
+          ...state,
+          receipt,
+        });
+        await c.ledger.finishEmail(emailId, until, accepted ? Date.now() : 0);
+        if (!accepted) throw Error("Donation email provider rejected request");
+      }),
+    );
+    if (deliveries.some((delivery) => delivery.status === "rejected"))
+      throw Error("Donation emails incomplete");
+  } catch {
+    console.warn("Donation emails pending", row.reference);
+    if (strict) throw new Problem("receipt_email", 503);
+  }
+}
+
 // Only an atomic, paid + captured transition assigns the one receipt for this reference.
 async function reconcile(
   c: Config,
   row: RecordRow,
   expectedPayment?: string,
   closed = false,
+  notify = true,
 ): Promise<PaymentResult> {
   if (row.status === "captured") {
     check(!expectedPayment || row.payment_id === expectedPayment);
@@ -269,6 +305,9 @@ async function reconcile(
   if (paid) check(latest.payment_id === captured!.id);
   if (paid && updated) console.info("Donation captured", row.reference);
   const outcome = await result(c, latest);
+  if (notify && outcome.status === "captured" && outcome.receipt) {
+    await sendConfirmationEmails(c, latest, outcome, false);
+  }
   if (outcome.status === "failed" && items.length) {
     const last = items.reduce((a, b) => ((b.created_at ?? 0) > (a.created_at ?? 0) ? b : a));
     if (last.error_reason === "payment_timed_out") outcome.timedOut = true;
@@ -302,37 +341,13 @@ async function webhook(c: Config, request: Request, bytes: Uint8Array<ArrayBuffe
     c,
     row,
     body.event === "payment.captured" ? paymentId.parse(entity?.id) : undefined,
+    false,
+    false,
   );
   if (body.event !== "payment.failed") {
     const receipt = state.receipt;
     check(state.status === "captured" && receipt, "pending", 503);
-    if (c.email && (c.mode === "live" || c.email.testTo)) {
-      try {
-        const email = c.email;
-        const donor = await readDonor(c, row);
-        const deliveries = await Promise.allSettled(
-          donationEmailKinds.map(async (kind) => {
-            const emailId = `donation-${kind}/${row.reference}`;
-            const now = Date.now();
-            const until = now + 60_000;
-            const claim = await c.ledger.claimEmail(emailId, now, until);
-            if (claim === "sent") return;
-            if (claim === "busy") throw Error("Donation email in progress");
-            const accepted = await sendDonationEmail(email, kind, donor.email, {
-              ...state,
-              receipt,
-            });
-            await c.ledger.finishEmail(emailId, until, accepted ? Date.now() : 0);
-            if (!accepted) throw Error("Donation email provider rejected request");
-          }),
-        );
-        if (deliveries.some((delivery) => delivery.status === "rejected"))
-          throw Error("Donation emails incomplete");
-      } catch {
-        console.warn("Donation emails pending", row.reference);
-        throw new Problem("receipt_email", 503);
-      }
-    }
+    await sendConfirmationEmails(c, row, state, true);
   }
   await c.ledger.recordEvent(id, Date.now());
 }
@@ -480,7 +495,11 @@ export async function handlePayment(request: Request, c: Config) {
       );
       return json(await reconcile(c, row, proof.razorpay_payment_id));
     }
-    const { closed } = tokenBody.extend({ closed: z.boolean().optional() }).strict().parse(body);
+    const { closed, refresh } = tokenBody
+      .extend({ closed: z.boolean().optional(), refresh: z.boolean().optional() })
+      .strict()
+      .parse(body);
+    if (refresh === false) return json(await result(c, row));
     return json(await reconcile(c, row, undefined, closed));
   } catch (error) {
     if (error instanceof Problem) return json({ error: error.code }, error.status);

@@ -35,7 +35,7 @@ import {
 } from "@/lib/donation-rules";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { savedSession, startSession } from "./checkout";
+import { preloadCheckout, savedSession, startSession } from "./checkout";
 import { PaymentStep } from "./PaymentStep";
 import { DonationSelect } from "./DonationSelect";
 import type { Start } from "./DonationProvider";
@@ -118,6 +118,9 @@ export default function DonationDialog({ start, close }: { start: Start; close: 
   const org = getOrg(locale);
 
   const [step, setStep] = useState<WizardStep>(start.initialStep);
+  useEffect(() => {
+    if (step === 2 && !payment) preloadCheckout();
+  }, [step, payment]);
   const [cause, setCause] = useState<CauseValue>(start.cause);
   const [amountInput, setAmountInput] = useState<string>(String(start.amount));
   const [amountRequired, setAmountRequired] = useState(false);

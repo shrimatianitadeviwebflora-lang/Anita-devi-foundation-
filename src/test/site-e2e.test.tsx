@@ -757,6 +757,8 @@ describe("Website end-to-end flows", () => {
   });
 
   it("offers an on-site retry when the checkout script fails to load", async () => {
+    const preload = 'link[rel="preload"][href="https://checkout.razorpay.com/v1/checkout.js"]';
+    document.head.querySelector(preload)?.remove();
     const submitSpy = vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(() => {});
     const appendSpy = vi.spyOn(document.head, "appendChild").mockImplementation((node) => {
       if (node instanceof HTMLScriptElement && node.src.includes("checkout.razorpay.com")) {
@@ -780,6 +782,8 @@ describe("Website end-to-end flows", () => {
       await screen.findByRole("heading", { name: /Support our Mission/i });
       fireEvent.click(appealDonateButton());
       const form = within(await screen.findByRole("dialog"));
+      expect(document.head.querySelector(preload)).toHaveAttribute("as", "script");
+      expect(api).not.toHaveBeenCalled();
       fireEvent.change(form.getByLabelText(/Full name/), { target: { value: "Asha Devi" } });
       fireEvent.change(form.getByLabelText(/Email address/), {
         target: { value: "asha@example.org" },
@@ -791,6 +795,7 @@ describe("Website end-to-end flows", () => {
       expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
       expect(submitSpy).not.toHaveBeenCalled();
     } finally {
+      document.head.querySelector(preload)?.remove();
       appendSpy.mockRestore();
       submitSpy.mockRestore();
       vi.unstubAllGlobals();
