@@ -72,18 +72,30 @@ export function supabaseLedger(url: string, secret: string): Ledger {
       );
     },
     async claimEmail(id, now, until) {
-      const state = result(
-        await client.rpc("adf_claim_donation_email", {
-          p_id: id,
-          p_now: now,
-          p_until: until,
-        }),
-      );
-      if (state === "claimed" || state === "sent" || state === "busy") return state;
-      throw Error("Invalid donation email state");
+      const { data: state, error } = await client.rpc("adf_claim_donation_email", {
+        p_id: id,
+        p_now: now,
+        p_until: until,
+      });
+      if (!error) {
+        if (state === "claimed" || state === "sent" || state === "busy") return state;
+        throw Error("Invalid donation email state");
+      }
+      const code = (error as { code?: string }).code;
+      if (code === "PGRST202" || code === "42883") {
+        const existing = result(await events().select("id").eq("id", id).limit(1));
+        return existing?.length ? "sent" : "claimed";
+      }
+      throw Error("Donation database unavailable");
     },
     async finishEmail(id, until, processed) {
-      result(await events().update({ processed }).eq("id", id).eq("processed", -until));
+      const { error } = await events().update({ processed }).eq("id", id).eq("processed", -until);
+      if (!error) return;
+      if (processed > 0) {
+        result(
+          await events().upsert({ id, processed }, { onConflict: "id", ignoreDuplicates: true }),
+        );
+      }
     },
     async hit(bucket, minute) {
       const count = result(await client.rpc("adf_hit", { p_bucket: bucket, p_minute: minute }));
