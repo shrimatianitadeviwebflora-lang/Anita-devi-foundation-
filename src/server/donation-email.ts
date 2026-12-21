@@ -33,6 +33,7 @@ export async function sendDonationEmail(
     throw Error("Donation email configuration");
   const date = new Intl.DateTimeFormat("en-IN", {
     dateStyle: "long",
+    timeStyle: "short",
     timeZone: "Asia/Kolkata",
   }).format(new Date(receipt.date));
   const amount = formatINR(donation.amount / 100);
@@ -71,8 +72,13 @@ export async function sendDonationEmail(
         contentType: "application/pdf",
         content: await donationReceiptPdf({
           amount: "INR " + amount.replace(/^₹\s*/, ""),
-          rows,
           reference: receipt.number,
+          donorName: receipt.name,
+          donorEmail,
+          cause: causeLabels[donation.cause],
+          verifiedAt: date + " (IST)",
+          paymentId: receipt.paymentId,
+          taxRequested: receipt.taxRequested,
           test: receipt.test,
         }),
       },
