@@ -80,6 +80,8 @@ import natureHero1280 from "@/assets/photos/hero/nature_care_illustrative_1280.w
 import natureHero1920 from "@/assets/photos/hero/nature_care_illustrative_1920.webp";
 import slide1Food1280 from "@/assets/photos/hero/slide1_food_1280.webp";
 import slide1Food1920 from "@/assets/photos/hero/slide1_food_1920.webp";
+import slide1Food1280Avif from "@/assets/photos/hero/slide1_food_1280.avif";
+import slide1Food1920Avif from "@/assets/photos/hero/slide1_food_1920.avif";
 import slide2Kitchen1280 from "@/assets/photos/hero/slide2_kitchen_1280.webp";
 import slide2Kitchen1920 from "@/assets/photos/hero/slide2_kitchen_1920.webp";
 import slide3Women1280 from "@/assets/photos/hero/slide3_women_1280.webp";
@@ -91,6 +93,9 @@ import slide5Nature1920 from "@/assets/photos/hero/slide5_nature_1920.webp";
 import slide1FoodMob480 from "@/assets/photos/mobile/slide1_food_480.webp";
 import slide1FoodMob768 from "@/assets/photos/mobile/slide1_food_768.webp";
 import slide1FoodMob1080 from "@/assets/photos/mobile/slide1_food_1080.webp";
+import slide1FoodMob480Avif from "@/assets/photos/mobile/slide1_food_480.avif";
+import slide1FoodMob768Avif from "@/assets/photos/mobile/slide1_food_768.avif";
+import slide1FoodMob1080Avif from "@/assets/photos/mobile/slide1_food_1080.avif";
 import slide2KitchenMob480 from "@/assets/photos/mobile/slide2_kitchen_480.webp";
 import slide2KitchenMob768 from "@/assets/photos/mobile/slide2_kitchen_768.webp";
 import slide2KitchenMob1080 from "@/assets/photos/mobile/slide2_kitchen_1080.webp";
@@ -108,8 +113,10 @@ import type { Locale } from "@/lib/i18n";
 export type Photo = {
   src: string;
   srcSet?: string;
+  avifSrcSet?: string;
   mobileSrc?: string;
   mobileSrcSet?: string;
+  mobileAvifSrcSet?: string;
   alt: string;
   width: number;
   height: number;
@@ -674,18 +681,22 @@ function buildHeroSlides(locale: Locale): HeroSlide[] {
         ? { top: "आज की सेवा", center: "अन्नदान सेवा", bottom: "कोई भूखा न सोए" }
         : { top: "SERVING TODAY", center: "FOOD SEVA", bottom: "EVERY PLATE COUNTS" },
       focalClass: "object-[center_22%] md:object-[center_25%]",
-      photo: hp(
-        slide1Food1280,
-        slide1Food1920,
-        slide1FoodMob480,
-        slide1FoodMob768,
-        slide1FoodMob1080,
-        isHi
-          ? "बच्चे को स्नेह से गरमा-गरम भोजन परोसती हुई फाउंडेशन की स्वयंसेवक"
-          : "Foundation volunteer serving a warm meal with care to a young child",
-        1920,
-        1080,
-      ),
+      photo: {
+        ...hp(
+          slide1Food1280,
+          slide1Food1920,
+          slide1FoodMob480,
+          slide1FoodMob768,
+          slide1FoodMob1080,
+          isHi
+            ? "बच्चे को स्नेह से गरमा-गरम भोजन परोसती हुई फाउंडेशन की स्वयंसेवक"
+            : "Foundation volunteer serving a warm meal with care to a young child",
+          1920,
+          1080,
+        ),
+        avifSrcSet: `${slide1Food1280Avif} 1280w, ${slide1Food1920Avif} 1920w`,
+        mobileAvifSrcSet: `${slide1FoodMob480Avif} 480w, ${slide1FoodMob768Avif} 768w, ${slide1FoodMob1080Avif} 1080w`,
+      },
     },
     {
       id: "hero-women-health",

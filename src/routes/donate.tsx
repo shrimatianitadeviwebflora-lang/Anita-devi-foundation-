@@ -286,6 +286,7 @@ function AppealHeroCarousel({
   const total = slides.length;
   const rootRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
+  const activeImageRef = useRef<HTMLImageElement>(null);
   const fallbackSnapTimer = useRef<number | undefined>(undefined);
 
   const [trackIdx, setTrackIdx] = useState(0);
@@ -293,9 +294,11 @@ function AppealHeroCarousel({
   const [hoverPaused, setHoverPaused] = useState(false);
   const [offscreen, setOffscreen] = useState(false);
   const [reduced, setReduced] = useState(false);
+  const [readyImage, setReadyImage] = useState<string>();
 
   const paused = hoverPaused || offscreen || reduced || total <= 1;
   const activeIdx = trackIdx % total;
+  const activeSrc = slides[activeIdx]?.src;
   const trackSlides = total > 1 && !reduced ? [...slides, slides[0]!] : slides;
 
   useEffect(() => {
@@ -374,10 +377,14 @@ function AppealHeroCarousel({
   }, [total, reduced]);
 
   useEffect(() => {
-    if (paused || trackIdx >= total) return;
+    if (activeImageRef.current?.complete) setReadyImage(activeSrc);
+  }, [activeSrc, trackIdx]);
+
+  useEffect(() => {
+    if (paused || readyImage !== activeSrc || trackIdx >= total) return;
     const timer = window.setTimeout(stepNext, 2200);
     return () => window.clearTimeout(timer);
-  }, [paused, trackIdx, total, stepNext]);
+  }, [activeSrc, paused, readyImage, trackIdx, total, stepNext]);
 
   const label = isHindi ? "अभियान की तस्वीरें" : "Campaign photographs";
 
@@ -426,6 +433,7 @@ function AppealHeroCarousel({
       >
         {trackSlides.map((slide, idx) => {
           const isClone = idx === total;
+          const isVisible = idx === trackIdx;
           return (
             <div
               key={`${slide.src}-${idx}`}
@@ -433,15 +441,18 @@ function AppealHeroCarousel({
               className="relative h-full w-full shrink-0 overflow-hidden"
             >
               <img
+                ref={isVisible ? activeImageRef : undefined}
                 src={slide.src}
                 {...(slide.srcSet ? { srcSet: slide.srcSet } : {})}
                 sizes="(min-width:1440px) 720px,(min-width:768px) 50vw,100vw"
                 width={slide.width}
                 height={slide.height}
                 alt={isClone ? "" : slide.alt}
-                fetchPriority={idx === 0 ? "high" : undefined}
-                loading="eager"
-                decoding={idx === 0 ? "sync" : "async"}
+                fetchPriority={isVisible ? "high" : "low"}
+                loading={isVisible ? "eager" : "lazy"}
+                decoding="async"
+                onLoad={isVisible ? () => setReadyImage(slide.src) : undefined}
+                onError={isVisible ? () => setReadyImage(slide.src) : undefined}
                 className={cn("block size-full object-cover", slide.objectPos)}
               />
               {slide.illustrative && <IllustrativeTag />}

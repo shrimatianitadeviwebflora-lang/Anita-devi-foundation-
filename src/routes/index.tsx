@@ -45,20 +45,18 @@ export const Route = createFileRoute("/")({
       {
         rel: "preload",
         as: "image",
+        type: "image/avif",
         media: "(orientation: portrait)",
-        href: heroLcpPhoto.mobileSrc ?? heroLcpPhoto.src,
-        ...((heroLcpPhoto.mobileSrcSet ?? heroLcpPhoto.srcSet)
-          ? { imageSrcSet: heroLcpPhoto.mobileSrcSet ?? heroLcpPhoto.srcSet }
-          : {}),
+        imageSrcSet: heroLcpPhoto.mobileAvifSrcSet,
         imageSizes: "100vw",
         fetchPriority: "high",
       },
       {
         rel: "preload",
         as: "image",
+        type: "image/avif",
         media: "(orientation: landscape)",
-        href: heroLcpPhoto.src,
-        ...(heroLcpPhoto.srcSet ? { imageSrcSet: heroLcpPhoto.srcSet } : {}),
+        imageSrcSet: heroLcpPhoto.avifSrcSet,
         imageSizes: "100vw",
         fetchPriority: "high",
       },

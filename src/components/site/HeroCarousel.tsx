@@ -169,12 +169,23 @@ export function HeroCarousel() {
                 )}
               >
                 <picture className="block size-full">
+                  {s.photo.mobileAvifSrcSet && (
+                    <source
+                      type="image/avif"
+                      media="(orientation: portrait)"
+                      srcSet={s.photo.mobileAvifSrcSet}
+                      sizes="100vw"
+                    />
+                  )}
                   {s.photo.mobileSrc && (
                     <source
                       media="(orientation: portrait)"
                       srcSet={s.photo.mobileSrcSet ?? s.photo.mobileSrc}
                       sizes="100vw"
                     />
+                  )}
+                  {s.photo.avifSrcSet && (
+                    <source type="image/avif" srcSet={s.photo.avifSrcSet} sizes="100vw" />
                   )}
                   <img
                     src={s.photo.src}

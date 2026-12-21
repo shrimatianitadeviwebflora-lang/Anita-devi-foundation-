@@ -142,9 +142,7 @@ function GalleryPage() {
                     <GiftQrFrame variant="gallery" innerClassName="card-emerald-frost">
                       <div className="relative overflow-hidden border-b border-brand/20 bg-secondary">
                         <img
-                          src={item.photo.src}
-                          {...(item.photo.srcSet ? { srcSet: item.photo.srcSet } : {})}
-                          sizes="(min-width:1024px) 33vw, (min-width:640px) 50vw, 100vw"
+                          src={item.thumbnailSrc}
                           alt={item.photo.alt}
                           width={item.photo.width}
                           height={item.photo.height}
@@ -209,10 +207,13 @@ function GalleryPage() {
               <div className="relative aspect-video w-full overflow-hidden">
                 <img
                   src={photos.foodKitchen.src}
+                  srcSet={photos.foodKitchen.srcSet}
+                  sizes="(min-width:1440px) 1312px, 94vw"
                   alt={t.docImgAlt}
                   width={photos.foodKitchen.width}
                   height={photos.foodKitchen.height}
                   loading="lazy"
+                  decoding="async"
                   className="size-full object-cover opacity-80"
                 />
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-brand-ink/45 p-6 text-center text-background">

@@ -10,6 +10,7 @@ export type GalleryCategory = ZipGalleryCategory;
 export type GalleryEntry = {
   id: string;
   photo: Photo;
+  thumbnailSrc: string;
   category: GalleryCategory;
   caption: string;
 };
@@ -63,12 +64,18 @@ function orderGalleryItems(items: ZipGalleryItem[]): ZipGalleryItem[] {
 }
 
 const ORDERED_GALLERY_ITEMS = orderGalleryItems(ZIP_GALLERY_ITEMS);
+const thumbnails = import.meta.glob<string>("../assets/gallery-thumbs/*.webp", {
+  eager: true,
+  import: "default",
+  query: "?url",
+});
 
 function buildGallery(locale: Locale): GalleryEntry[] {
   return ORDERED_GALLERY_ITEMS.map((item) => ({
     id: item.id,
     category: item.category,
     caption: locale === "hi" ? item.captionHi : item.captionEn,
+    thumbnailSrc: thumbnails[`../assets/gallery-thumbs/${item.id}.webp`] ?? item.src,
     photo: {
       src: item.src,
       alt: locale === "hi" ? item.altHi : item.altEn,
