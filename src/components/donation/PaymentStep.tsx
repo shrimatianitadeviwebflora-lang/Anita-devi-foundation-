@@ -10,6 +10,7 @@ import { useI18n } from "@/lib/i18n";
 import type { PaymentProof, PaymentResult } from "@/lib/payment";
 import { receiptDocument } from "./receipt";
 import { loadCheckout, paymentRequest, sessionKey, type Session } from "./checkout";
+import { trackMetaDonate } from "./meta-pixel";
 
 type Phase =
   | "missing"
@@ -76,6 +77,7 @@ export function PaymentStep({
         finished = true;
         stop();
         closeCheckout();
+        trackMetaDonate(r);
         setPhase("complete");
         return true;
       }
