@@ -1,0 +1,23 @@
+.donations/
+.env*
+.dev.vars
+*.local
+
+# Build & tool caches
+node_modules/
+.output/
+.tanstack/
+.nitro/
+.wrangler/
+.vinxi/
+dist/
+dist-ssr/
+
+# Git & OS
+.git/
+.DS_Store
+*.log
+
+# Supabase CLI link metadata
+supabase/.temp/
+supabase/.branches/

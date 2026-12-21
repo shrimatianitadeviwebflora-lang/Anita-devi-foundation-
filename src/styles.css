@@ -1,0 +1,1325 @@
+/*
+ * Tailwind v4 entry: config lives here, with no tailwind.config.js or PostCSS plugin.
+ * - Keep every @import in this top block, above @theme and the rest of the file. Install an
+ *   npm package before @importing its CSS. Never @import a remote URL (web fonts, CDN CSS): the
+ *   build resolves @import from the filesystem. Load those with a <link> in the head() of
+ *   src/routes/__root.tsx and name the family in a --font-* token in @theme inline below.
+ */
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+/* Latin-only variable font subsets: skips cyrillic/greek/vietnamese and omits
+   latin-ext (85 KB Inter + 15 KB Manrope) so U+20B9 (₹) falls back to system/Devanagari cleanly. */
+@font-face {
+  font-family: "Manrope Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url("@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2")
+    format("woff2-variations");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")
+    format("woff2-variations");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design system definition.
+ *
+ * The design lives in this file: oklch color tokens on the shadcn variables
+ * (--background, --foreground, --primary, --secondary, --muted, --accent, ...) plus
+ * new tokens as needed, font tokens, and custom styles and animations.
+ *
+ * The @theme inline block maps CSS custom properties to Tailwind utility
+ * classes (e.g. --color-primary -> bg-primary, text-primary).
+ *
+ * The :root and .dark blocks define the actual color values using oklch.
+ * All colors MUST use oklch format.
+ *
+ * To add a new semantic color:
+ * 1. Add the variable to :root (light value) and .dark (dark value)
+ * 2. Register it in @theme inline as --color-<name>: var(--<name>)
+ */
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-brand: var(--brand);
+  --color-brand-action: var(--brand-action);
+  --color-brand-action-foreground: var(--brand-action-foreground);
+  --color-brand-ink: var(--brand-ink);
+  --color-mint: var(--mint);
+  --font-display: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-sans:
+    "Inter Variable", "Inter", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
+  --font-hindi:
+    "Noto Sans Devanagari", "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-hindi-display:
+    "Poppins", "Noto Sans Devanagari", "Manrope Variable", "Manrope", ui-sans-serif, sans-serif;
+  --ease-expo: var(--ease-out-expo);
+}
+
+:root {
+  --radius: 1.25rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.2 0.02 150);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.02 150);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.02 150);
+  --primary: oklch(0.73 0.2 149);
+  --primary-foreground: oklch(0.24 0.06 150);
+  --brand: oklch(0.73 0.2 149);
+  --brand-action: oklch(0.5 0.13 150);
+  --brand-action-foreground: oklch(1 0 0);
+  --brand-ink: oklch(0.24 0.06 150);
+  --secondary: oklch(0.973 0.003 150);
+  --secondary-foreground: oklch(0.2 0.02 150);
+  --muted: oklch(0.973 0.003 150);
+  --muted-foreground: oklch(0.47 0.02 150);
+  --accent: oklch(0.97 0.025 155);
+  --accent-foreground: oklch(0.24 0.06 150);
+  --mint: oklch(0.97 0.025 155);
+  --destructive: oklch(0.55 0.2 27);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.91 0.012 150);
+  --input: oklch(0.86 0.015 150);
+  --ring: oklch(0.5 0.13 150);
+  --chart-1: oklch(0.73 0.2 149);
+  --chart-2: oklch(0.5 0.13 150);
+  --chart-3: oklch(0.24 0.06 150);
+  --chart-4: oklch(0.85 0.1 150);
+  --chart-5: oklch(0.6 0.05 150);
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.2 0.02 150);
+  --sidebar-primary: oklch(0.73 0.2 149);
+  --sidebar-primary-foreground: oklch(0.24 0.06 150);
+  --sidebar-accent: oklch(0.97 0.025 155);
+  --sidebar-accent-foreground: oklch(0.24 0.06 150);
+  --sidebar-border: oklch(0.91 0.012 150);
+  --sidebar-ring: oklch(0.5 0.13 150);
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem;
+    overflow-x: clip;
+  }
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.03em;
+  }
+  /* Keep control glyphs legible at 16px. Explicit stroke utilities still win. */
+  .lucide[stroke-width="2"] {
+    stroke-width: 2.35;
+  }
+
+  :where(.lucide.text-brand-action, .lucide.text-brand):is(
+    .lucide-shield-check,
+    .lucide-lock,
+    .lucide-lock-keyhole,
+    .lucide-circle-check,
+    .lucide-circle-check-big,
+    .lucide-phone,
+    .lucide-mail,
+    .lucide-map-pin,
+    .lucide-instagram,
+    .lucide-landmark,
+    .lucide-calendar-heart,
+    .lucide-quote
+  ) {
+    fill: var(--brand);
+    fill-opacity: 0.24;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--brand-action);
+    outline-offset: 3px;
+  }
+  :lang(hi),
+  html[lang="hi"] {
+    font-family: var(--font-hindi);
+    letter-spacing: 0em;
+  }
+  html[lang="hi"] body {
+    line-height: 1.7;
+  }
+  html[lang="hi"] h1,
+  html[lang="hi"] h2,
+  html[lang="hi"] h3,
+  html[lang="hi"] h4,
+  html[lang="hi"] .font-display,
+  html[lang="hi"] .text-display,
+  html[lang="hi"] .text-h2,
+  :lang(hi).font-display {
+    font-family: var(--font-hindi-display);
+    letter-spacing: 0em !important;
+  }
+  html[lang="hi"] .text-display {
+    line-height: 1.16;
+  }
+  html[lang="hi"] .text-h2 {
+    line-height: 1.22;
+  }
+  html[lang="hi"] .eyebrow,
+  html[lang="hi"] [class*="tracking-"] {
+    letter-spacing: 0em !important;
+    text-transform: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility container-site {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+  @media (min-width: 768px) {
+    padding-inline: 2rem;
+  }
+  @media (min-width: 1280px) {
+    padding-inline: 4rem;
+  }
+}
+
+@utility section-y {
+  padding-block: 3.5rem;
+  @media (min-width: 768px) {
+    padding-block: 5rem;
+  }
+  @media (min-width: 1280px) {
+    padding-block: 7rem;
+  }
+}
+
+@utility text-display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+  font-size: clamp(2.5rem, 1.2rem + 5.2vw, 6.5rem);
+}
+
+@utility text-h2 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+  font-size: clamp(1.9rem, 1.1rem + 3vw, 4rem);
+}
+
+@utility bg-brand-gradient {
+  background-image: linear-gradient(
+    115deg,
+    oklch(0.76 0.205 147) 0%,
+    oklch(0.725 0.21 149) 52%,
+    oklch(0.675 0.205 152) 100%
+  );
+}
+
+@utility surface-daylight-green {
+  background-image: linear-gradient(
+    155deg,
+    oklch(0.992 0.008 152) 0%,
+    oklch(0.945 0.065 151) 54%,
+    oklch(0.87 0.135 149) 100%
+  );
+}
+
+@utility surface-mint-sweep {
+  background-image: linear-gradient(
+    145deg,
+    oklch(0.988 0.012 153) 0%,
+    oklch(0.95 0.052 151) 55%,
+    oklch(0.91 0.095 150) 100%
+  );
+}
+
+@utility surface-emerald-stage {
+  background-image: linear-gradient(
+    145deg,
+    oklch(0.82 0.165 148) 0%,
+    oklch(0.735 0.205 149) 50%,
+    oklch(0.655 0.195 152) 100%
+  );
+}
+
+@utility surface-ink-emerald {
+  background-image: linear-gradient(
+    150deg,
+    oklch(0.21 0.058 150) 0%,
+    oklch(0.26 0.075 150) 54%,
+    oklch(0.195 0.055 152) 100%
+  );
+}
+
+@utility surface-sage-mist {
+  background-image: linear-gradient(
+    160deg,
+    oklch(0.994 0.007 152) 0%,
+    oklch(0.972 0.024 152) 54%,
+    oklch(0.946 0.048 151) 100%
+  );
+}
+
+@utility card-emerald-frost {
+  background-image: linear-gradient(
+    155deg,
+    oklch(1 0 0) 0%,
+    oklch(0.976 0.026 152) 55%,
+    oklch(0.938 0.064 150) 100%
+  );
+}
+
+@utility card-mint-elevated {
+  background-image: linear-gradient(
+    150deg,
+    oklch(0.985 0.022 153) 0%,
+    oklch(0.946 0.064 151) 58%,
+    oklch(0.898 0.112 149) 100%
+  );
+}
+
+@utility eyebrow {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+@utility section-cv {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 600px;
+  @media print {
+    content-visibility: visible;
+  }
+}
+
+/* Scroll reveal: keep all text and images visible immediately; only below-fold elements
+   tagged with [data-reveal-wait] start pre-offset so IO triggers a smooth upward settle with zero snap-back. */
+@keyframes reveal-settle {
+  from {
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    transform: none;
+  }
+}
+.js-reveal [data-reveal],
+.js-reveal [data-reveal="mask"] {
+  opacity: 1;
+  clip-path: none;
+}
+.js-reveal [data-reveal-wait] {
+  transform: translate3d(0, 10px, 0);
+}
+.js-reveal [data-reveal-wait].is-visible {
+  animation: reveal-settle 450ms var(--ease-out-expo) var(--reveal-delay, 0ms) both;
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.marquee-track {
+  animation: marquee 32s linear infinite;
+}
+.marquee-paused .marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+.hero-line {
+  will-change: transform, opacity;
+  animation: hero-rise 600ms var(--ease-out-expo) both;
+}
+@keyframes hero-fade-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes hero-slide-next {
+  from {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes hero-slide-prev {
+  from {
+    opacity: 0;
+    transform: translate3d(-28px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+.hero-image-enter {
+  will-change: opacity;
+  animation: hero-fade-enter 320ms var(--ease-out-expo) both;
+}
+.hero-image-enter-next {
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  animation: hero-slide-next 360ms var(--ease-out-expo) both;
+}
+.hero-image-enter-prev {
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  animation: hero-slide-prev 360ms var(--ease-out-expo) both;
+}
+@keyframes progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.progress-fill {
+  transform-origin: left;
+  animation: progress-fill var(--duration, 7s) linear both;
+}
+.progress-paused .progress-fill {
+  animation-play-state: paused;
+}
+
+/* Mobile Sheet Drawer — synchronized GPU-composited open/close motion */
+@keyframes sheet-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes sheet-overlay-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes sheet-slide-in-right {
+  from {
+    opacity: 0.92;
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes sheet-slide-out-right {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0.92;
+    transform: translate3d(100%, 0, 0);
+  }
+}
+.sheet-overlay-motion[data-state="open"] {
+  animation: sheet-overlay-in 340ms var(--ease-out-expo) both;
+}
+.sheet-overlay-motion[data-state="closed"] {
+  animation: sheet-overlay-out 260ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.sheet-panel-right[data-state="open"] {
+  animation: sheet-slide-in-right 380ms var(--ease-out-expo) both;
+}
+.sheet-panel-right[data-state="closed"] {
+  animation: sheet-slide-out-right 280ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+/* Mobile Nav Drawer — proportional sizing across short and tall mobile viewports */
+.mobile-nav-list > li {
+  padding-block: clamp(1px, 0.35vh, 3px);
+}
+.mobile-nav-link {
+  min-height: clamp(2.75rem, 6.2vh, 3.25rem);
+  font-size: clamp(1.0625rem, 2.35vh, 1.25rem);
+}
+@supports (height: 100dvh) {
+  .mobile-nav-list > li {
+    padding-block: clamp(1px, 0.35dvh, 3px);
+  }
+  .mobile-nav-link {
+    min-height: clamp(2.75rem, 6.2dvh, 3.25rem);
+    font-size: clamp(1.0625rem, 2.35dvh, 1.25rem);
+  }
+}
+
+/* Primary Donate CTA — minimal GPU-composited heartbeat, kindness aura, and specular sheen */
+@keyframes donate-heart-beat {
+  0%,
+  52%,
+  100% {
+    transform: scale(1);
+  }
+  62% {
+    transform: scale(1.16);
+  }
+  70% {
+    transform: scale(1.02);
+  }
+  78% {
+    transform: scale(1.11);
+  }
+}
+@keyframes donate-heart-aura {
+  0%,
+  55% {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  66% {
+    opacity: 0.45;
+    transform: scale(1.12);
+  }
+  94%,
+  100% {
+    opacity: 0;
+    transform: scale(1.62);
+  }
+}
+@keyframes donate-sheen-sweep {
+  0%,
+  68% {
+    transform: translate3d(-180%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  74% {
+    opacity: 1;
+  }
+  92% {
+    transform: translate3d(280%, 0, 0) skewX(-22deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(280%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+}
+.donate-heart-aura {
+  opacity: 0;
+  transform-origin: center;
+}
+.donate-btn-live .donate-heart-beat {
+  transform-origin: center;
+  animation: donate-heart-beat 3.2s var(--ease-out-expo) infinite;
+}
+.donate-btn-live .donate-heart-aura {
+  animation: donate-heart-aura 3.2s var(--ease-out-expo) infinite;
+}
+.donate-btn-live {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.donate-btn-live::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset-block: -20%;
+  left: 0;
+  width: 34%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 100%
+  );
+  transform: translate3d(-180%, 0, 0) skewX(-22deg);
+  animation: donate-sheen-sweep 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  z-index: 0;
+}
+[aria-hidden="true"] .donate-btn-live::after,
+[aria-hidden="true"] .donate-btn-live .donate-heart-beat,
+[aria-hidden="true"] .donate-btn-live .donate-heart-aura {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js-reveal [data-reveal],
+  .js-reveal [data-reveal="mask"],
+  .js-reveal [data-reveal-wait] {
+    opacity: 1;
+    transform: none;
+    clip-path: none;
+  }
+  .marquee-track,
+  .hero-line,
+  .hero-image-enter,
+  .hero-image-enter-next,
+  .hero-image-enter-prev,
+  .progress-fill,
+  .sheet-overlay-motion,
+  .sheet-panel-right,
+  .donate-btn-live .donate-heart-beat,
+  .donate-btn-live .donate-heart-aura {
+    animation: none !important;
+  }
+  .donate-btn-live::after {
+    animation: none !important;
+    display: none;
+  }
+  .donate-heart-aura {
+    opacity: 0;
+  }
+  .hero-line,
+  .hero-image-enter,
+  .hero-image-enter-next,
+  .hero-image-enter-prev,
+  .sheet-overlay-motion,
+  .sheet-panel-right {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Size the gaps to the phone's available height. Allow extra lines at larger text sizes. */
+@media (width < 64rem) {
+  #home-donate {
+    --gutter: clamp(0.5rem, 2svh, 1.5rem);
+    padding-block: var(--gutter) max(var(--gutter), env(safe-area-inset-bottom));
+  }
+  .home-donate-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(0.5rem, 4svh - 1rem, 1rem);
+    padding: clamp(0.75rem, 2.5svh, 1.5rem);
+  }
+  .quick-donate-presets {
+    grid-auto-rows: minmax(clamp(2.75rem, 8.5svh, 4.5rem), auto);
+    container-type: inline-size;
+  }
+}
+@media (width < 64rem) and (height <= 37.5rem) {
+  .quick-donate-caption {
+    display: none;
+  }
+}
+@media (width < 64rem) and (height <= 35rem) {
+  .quick-donate-presets {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  @container (width < 22rem) {
+    .quick-donate-presets button > .font-display {
+      font-size: clamp(0.8125rem, 4.6cqw, 1rem);
+    }
+  }
+}
+/* In landscape, place the presets alongside the amount and submit controls. */
+@media (30rem <= width < 64rem) and (height <= 35rem) {
+  .home-donate-hint,
+  .quick-donate-empty-meter {
+    display: none;
+  }
+  .home-donate-card {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: center;
+    column-gap: 1rem;
+  }
+  .home-donate-card .quick-donate-presets {
+    grid-area: 1 / 2 / 5 / 3;
+    align-self: stretch;
+    @media (width < 36rem) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .home-donate-card h2 {
+    font-size: clamp(1rem, 3.25vw, 1.5rem);
+  }
+  .home-donate-card .quick-donate-action button {
+    font-size: 0.875rem;
+  }
+  @media (width < 42rem) {
+    .home-donate-card .quick-donate-percent,
+    .home-donate-card .quick-donate-action button > [aria-hidden] {
+      display: none;
+    }
+  }
+}
+
+/* Reserve a full first view for the photo, appeal and amount picker. Trust links follow. */
+.donate-hero {
+  --appeal-gap: clamp(0.5rem, 1.6svh, 1rem);
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (width < 48rem), (width < 64rem) and (height <= 35rem) {
+  .appeal-photo {
+    margin-top: 0.25rem;
+  }
+}
+.appeal-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.appeal-heading {
+  padding: clamp(0.875rem, 2.2svh, 1.35rem) 1rem;
+}
+.appeal-heading h1 {
+  max-width: 19ch;
+  margin-top: 0.375rem;
+  font-size: clamp(1.5rem, min(8vw, 4.6svh), 2.5rem);
+}
+.appeal-body {
+  margin-top: 0.75rem;
+  font-size: clamp(0.875rem, 2svh, 1rem);
+  line-height: 1.4;
+}
+.appeal-selector {
+  align-self: center;
+  width: min(100% - 1.5rem, 34rem);
+  margin-inline: auto;
+}
+.appeal-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(0.5rem, 1.2svh, 0.875rem);
+  padding: var(--appeal-gap);
+  border-radius: 1.5rem;
+  border: 1px solid color-mix(in oklab, var(--brand-action) 28%, var(--background));
+}
+.appeal-form .quick-donate-presets {
+  grid-auto-rows: minmax(clamp(2.75rem, 6.5svh, 4rem), auto);
+  container-type: inline-size;
+}
+.appeal-trust {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (width >= 48rem) {
+  .donate-hero {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto auto;
+    min-height: min(100svh - 5.3125rem, 52rem);
+  }
+  .appeal-photo {
+    grid-row: 1 / -1;
+  }
+  .appeal-heading {
+    align-self: end;
+    padding-block: 1.5rem;
+  }
+  .appeal-heading h1 {
+    font-size: clamp(1.875rem, 3.3vw, 3.25rem);
+  }
+  .appeal-trust {
+    align-self: start;
+    margin-block: 0.5rem 1rem;
+  }
+}
+@media (height <= 46rem), (width < 48rem) {
+  .appeal-form .quick-donate-presets {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .appeal-form .quick-donate-caption {
+    display: none;
+  }
+  @container (width < 23rem) {
+    .appeal-form .quick-donate-presets button > .font-display {
+      font-size: clamp(0.8125rem, 4.5cqw, 1rem);
+    }
+  }
+}
+@media (height <= 48rem) and (width < 48rem), (height <= 38rem) {
+  .appeal-campaign {
+    display: none;
+  }
+  .appeal-heading h1 {
+    margin-top: 0;
+  }
+}
+@media (width < 48rem) and (height <= 45rem), (height <= 35rem) {
+  .appeal-heading {
+    padding-bottom: 1.125rem;
+  }
+  .appeal-body,
+  .appeal-form .quick-donate-action p:not([role]) {
+    display: none;
+  }
+}
+@media (30rem <= width < 64rem) and (height <= 35rem) {
+  .donate-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 1.4fr);
+    grid-template-rows: minmax(3rem, 1fr) auto auto;
+    min-height: calc(100svh - 3.875rem);
+  }
+  .appeal-photo {
+    grid-area: 1 / 1;
+  }
+  .appeal-heading {
+    grid-area: 2 / 1;
+    padding: 0.625rem;
+  }
+  .appeal-heading h1 {
+    font-size: clamp(1.125rem, 3.8vw, 1.875rem);
+  }
+  .appeal-selector {
+    grid-area: 1 / 2 / -1;
+    align-self: center;
+    padding-block: 0.5rem;
+  }
+  .appeal-trust {
+    grid-area: 3 / 1;
+    margin: 0;
+    padding-inline: 0.5rem;
+    gap: 0.375rem;
+    font-size: 0.75rem;
+  }
+  .appeal-form {
+    gap: 0.5rem;
+    padding: 0.5rem;
+  }
+}
+/* Give the full-width photo room without shrinking the tap targets. */
+@media (width < 48rem) and (height > 35rem), (width < 30rem) {
+  .donate-hero {
+    --appeal-gap: clamp(0.5rem, 1.1svh, 0.75rem);
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100svh - 3.875rem + 2.75rem - 0.25rem);
+  }
+  .appeal-photo {
+    display: flex;
+    flex-direction: column;
+    min-height: 7rem;
+  }
+  .appeal-form {
+    gap: 0.5rem;
+  }
+  .appeal-form .quick-donate-presets {
+    grid-auto-rows: minmax(2.75rem, auto);
+  }
+  @media (height <= 45rem) {
+    .appeal-heading {
+      padding-block: 0.85rem 1rem;
+    }
+    .appeal-heading h1 {
+      font-size: clamp(1.375rem, 3.75svh, 1.75rem);
+    }
+    .appeal-form {
+      gap: 0.375rem;
+    }
+    .appeal-form [role="progressbar"] {
+      padding: 0;
+      border: none;
+    }
+    .appeal-form [role="progressbar"] + div {
+      display: none;
+    }
+  }
+  @media (height <= 37.5rem) {
+    .appeal-heading h1 {
+      max-width: none;
+      font-size: clamp(1rem, 5.2vw, 1.375rem);
+    }
+  }
+}
+@media (height <= 32rem) {
+  .appeal-form .quick-donate-empty-meter {
+    display: none;
+  }
+}
+@media (height <= 21rem) and (width >= 30rem) {
+  .appeal-form [role="progressbar"] + div {
+    display: none;
+  }
+  .appeal-selector {
+    padding-block: 0.25rem;
+  }
+}
+
+/* Intrinsic height keeps the action beside its form, even on tall phones. */
+.donation-sheet {
+  --sheet-height: 100vh;
+  --sheet-top: 0px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --sheet-gap: clamp(0.5rem, 3vw, 1.25rem);
+  --sheet-padding: clamp(1rem, 5vw, 1.75rem);
+  --field-gap: clamp(1rem, 4.5vw, 1.25rem);
+  top: calc(var(--sheet-top) + (var(--sheet-height) + var(--safe-top) - var(--safe-bottom)) / 2);
+  translate: 0 -50%;
+  left: calc(var(--sheet-gap) + env(safe-area-inset-left, 0px));
+  right: calc(var(--sheet-gap) + env(safe-area-inset-right, 0px));
+  max-height: calc(
+    var(--sheet-height) - var(--safe-top) - var(--safe-bottom) - 2 * var(--sheet-gap)
+  );
+  border-radius: clamp(1.25rem, 6vw, 1.75rem);
+  overflow-wrap: anywhere;
+}
+@supports (height: 100dvh) {
+  .donation-sheet {
+    --sheet-height: 100dvh;
+  }
+}
+.donation-sheet > :is(header, form, footer) {
+  padding-inline: var(--sheet-padding);
+}
+.donation-sheet > header {
+  padding-block: var(--sheet-padding) 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.donation-sheet > form {
+  padding-block: var(--field-gap) 0.75rem;
+  scroll-padding-block: 1rem;
+}
+.donation-sheet > footer {
+  padding-block: 0.875rem 1rem;
+}
+.donation-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--field-gap);
+}
+.donation-fields > * {
+  min-width: 0;
+}
+.donation-progress:not(.sr-only) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.125rem;
+}
+.donation-progress li + li {
+  flex-grow: 1;
+}
+.donation-progress li + li::before {
+  content: "";
+  flex: 1;
+  height: 2px;
+  min-width: 0.375rem;
+  border-radius: 1rem;
+  background: var(--border);
+}
+.donation-progress li:has(~ [aria-current]) + li::before {
+  background: var(--brand);
+}
+.donation-label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.donation-thumbnail {
+  width: clamp(3rem, 14vw, 4rem);
+  aspect-ratio: 1;
+  height: auto;
+  flex-shrink: 0;
+  border-radius: 0.6875rem;
+  object-fit: cover;
+  background: var(--mint);
+}
+.donation-amount {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 4.5rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid color-mix(in oklab, var(--brand-action) 30%, var(--background));
+  border-radius: 1rem;
+  background: var(--mint);
+  cursor: text;
+  font-size: clamp(1.625rem, 8vw, 2.25rem);
+  font-weight: 750;
+  line-height: 1.25;
+}
+.donation-amount:focus-within {
+  outline: 2px solid var(--brand-action);
+  outline-offset: 1px;
+}
+.donation-amount:has([aria-invalid="true"]) {
+  border-color: var(--destructive);
+}
+.donation-amount input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+.donation-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 0.625rem;
+  gap: 0.5rem;
+  font-size: clamp(0.8125rem, 3.65vw, 1rem);
+}
+@media (max-width: 23rem) {
+  .donation-sheet {
+    --sheet-padding: 0.875rem;
+  }
+  .donation-progress:not(.sr-only) {
+    gap: 0.25rem;
+  }
+  .donation-progress li {
+    gap: 0.25rem;
+  }
+  .donation-progress li + li::before {
+    min-width: 0;
+  }
+}
+@media (max-width: 19rem) {
+  .donation-presets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-height: 42rem) {
+  .donation-sheet {
+    --sheet-gap: 0.5rem;
+    --field-gap: 0.75rem;
+  }
+  .donation-sheet > header {
+    padding-block: 0.75rem;
+  }
+  .donation-progress:not(.sr-only) {
+    margin-top: 0.625rem;
+  }
+  .donation-sheet > footer {
+    padding-block: 0.625rem 0.75rem;
+  }
+  .donation-amount {
+    min-height: 3.5rem;
+  }
+}
+@media (max-height: 37.5rem) {
+  .donation-sheet {
+    --field-gap: 0.625rem;
+  }
+  .donation-sheet > header {
+    padding-block: 0.5rem;
+  }
+  .donation-sheet > form {
+    padding-bottom: 0.25rem;
+  }
+  .donation-label {
+    margin-bottom: 0.375rem;
+  }
+  .donation-sheet > footer {
+    padding-block: 0.375rem 0.625rem;
+  }
+}
+/* Keep both rows of amounts and the dedication switch above the footer. */
+@media (42rem < height <= 46rem) {
+  .donation-sheet[data-step="1"] {
+    --field-gap: 0.75rem;
+  }
+  .donation-sheet[data-step="1"] > header {
+    padding-block: 0.75rem;
+  }
+}
+@media (height <= 40rem) {
+  .donation-sheet[data-step="1"] {
+    --field-gap: 0.5rem;
+  }
+  .donation-sheet[data-step="1"] > form {
+    padding-bottom: 0.25rem;
+  }
+  .donation-sheet[data-step="1"] .donation-label {
+    margin-bottom: 0.25rem;
+  }
+  .donation-sheet[data-step="1"] .donation-amount {
+    min-height: 3rem;
+    padding-block: 0.25rem;
+    font-size: 1.5rem;
+  }
+  .donation-cause-summary {
+    display: none;
+  }
+  #donation-cause {
+    padding-block: 0.375rem;
+  }
+  .donation-thumbnail {
+    width: 2.25rem;
+  }
+}
+@media (height <= 34rem) {
+  .donation-sheet[data-step="1"] .donation-progress {
+    display: none;
+  }
+  @media (width < 40rem) {
+    .donation-sheet[data-step="1"] > footer > p {
+      display: none;
+    }
+  }
+}
+.donation-sheet[data-compact] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  --sheet-gap: 0.375rem;
+  --field-gap: 0.75rem;
+}
+.donation-sheet[data-compact] > form {
+  flex: none;
+  overflow: visible;
+}
+.donation-sheet[data-compact] > header {
+  padding-block: 0.5rem;
+}
+.donation-sheet[data-compact] > footer {
+  padding-block: 0.5rem;
+}
+.donation-sheet[data-compact] .donation-progress,
+.donation-sheet[data-keyboard] .donation-progress {
+  display: none;
+}
+.donation-sheet :is(button, input, a, select) {
+  touch-action: manipulation;
+}
+.donation-sheet :is(input, textarea, select) {
+  scroll-margin-block: 0.5rem;
+}
+html:has(.donation-sheet) {
+  overflow: hidden;
+}
+
+/* Place the two choices side by side when a phone is turned sideways. */
+@media (min-width: 30rem) and (max-height: 30rem) {
+  .donation-sheet[data-step="1"] {
+    max-width: 48rem;
+    --sheet-padding: 0.75rem;
+    --field-gap: 0.5rem;
+    container-type: inline-size;
+  }
+  .donation-sheet[data-step="1"] .donation-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 1.2fr);
+    column-gap: 0.75rem;
+    align-items: start;
+  }
+  .donation-sheet[data-step="1"] > footer {
+    padding-block: 0.25rem;
+  }
+  .donation-sheet[data-step="1"] .donation-presets {
+    margin-top: 0.5rem;
+    font-size: clamp(0.75rem, 2.25cqw, 1rem);
+  }
+  @container (width < 34rem) {
+    .donation-thumbnail,
+    .donation-amount > span:last-child {
+      display: none;
+    }
+  }
+  .donation-sheet[data-step="1"] fieldset {
+    grid-row: span 2;
+  }
+  .donation-dedication {
+    display: contents;
+  }
+  .donation-dedication > #dedication-fields {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1.25rem;
+    margin-top: 0;
+  }
+  .donation-sheet[data-step="1"] footer {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    gap: 1.25rem;
+  }
+  .donation-sheet[data-step="1"] footer > * {
+    flex: 1;
+    margin-top: 0;
+  }
+}
+
+/* Keep the details fields clear of the fixed actions on shorter screens. */
+@media (height <= 46rem), (width < 48rem) {
+  .donation-sheet[data-step="2"] {
+    --field-gap: 0.5rem;
+    & > header {
+      padding-block: 0.5rem;
+    }
+    .donation-progress {
+      margin-top: 0.5rem;
+    }
+    & > form {
+      padding-bottom: 0.25rem;
+    }
+    .donation-contact {
+      gap: var(--field-gap);
+    }
+    label[for] {
+      display: block;
+      line-height: 1.35;
+    }
+    input:not([type="checkbox"]) {
+      margin-top: 0.25rem;
+      min-height: 2.75rem;
+    }
+    .donation-fields > label {
+      min-height: 2.75rem;
+      padding-top: 0;
+    }
+    & > footer {
+      padding-block: 0.25rem;
+    }
+    & > footer > [aria-live] {
+      margin-bottom: 0.25rem;
+    }
+  }
+}
+@media (width >= 35rem) and (height <= 30rem) {
+  .donation-sheet[data-step="2"] {
+    --sheet-padding: 0.875rem;
+    .donation-fields {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .donation-contact {
+      display: contents;
+    }
+    .donation-fields > :is(label, [role="alert"], #receipt-fields, div:last-child) {
+      grid-column: 1 / -1;
+    }
+    & > footer {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+      column-gap: 1rem;
+      align-items: center;
+    }
+    & > footer > [role="alert"] {
+      grid-column: 1 / -1;
+    }
+    & > footer > div:has(button[type="submit"]) {
+      grid-row: span 2;
+    }
+  }
+}
+
+/* Dock every phone step to the visible bottom, including above the keyboard.
+   Safe areas belong inside the white sheet so its edges stay flush. */
+@media (width < 48rem), (width < 64rem) and (height <= 30rem) {
+  .donation-sheet[data-step] {
+    inset-inline: 0;
+    top: auto;
+    bottom: calc(100% - var(--sheet-top) - var(--sheet-height));
+    translate: none;
+    margin: 0;
+    max-width: none;
+    max-height: calc(var(--sheet-height) - var(--safe-top));
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+    padding-bottom: var(--safe-bottom);
+  }
+}
+
+/* Keep document controls outside the scrollable preview, including after rotation. */
+.document-viewer {
+  --edge: clamp(0.375rem, 2vw, 1.25rem);
+  inset: max(var(--edge), env(safe-area-inset-top)) max(var(--edge), env(safe-area-inset-right))
+    max(var(--edge), env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left));
+  max-width: 52rem;
+  max-height: 68rem;
+  margin: auto;
+}
