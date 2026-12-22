@@ -421,9 +421,9 @@ export default function DonationDialog({ start, close }: { start: Start; close: 
     caption: string,
     value: string,
     set: (v: string) => void,
-    placeholder: string,
     autocomplete: string,
     maxLength: number,
+    placeholder?: string,
   ) {
     const props = {
       id: "donor-" + key,
@@ -790,34 +790,10 @@ export default function DonationDialog({ start, close }: { start: Start; close: 
                       "रसीद के लिए अपना विवरण भरें। दान करने पर Razorpay खुलेगा।",
                     )}
                   </p>
-                  {field(
-                    "firstName",
-                    fieldNames.firstName,
-                    fullName,
-                    setFullName,
-                    tr("Enter your full name", "अपना पूरा नाम लिखें"),
-                    "name",
-                    60,
-                  )}
+                  {field("firstName", fieldNames.firstName, fullName, setFullName, "name", 60)}
                   <div className="donation-contact grid gap-3.5 sm:grid-cols-2">
-                    {field(
-                      "email",
-                      fieldNames.email,
-                      email,
-                      setEmail,
-                      t.emailPlaceholder,
-                      "email",
-                      120,
-                    )}
-                    {field(
-                      "phone",
-                      fieldNames.phone,
-                      phone,
-                      setPhone,
-                      t.phonePlaceholder,
-                      "tel",
-                      14,
-                    )}
+                    {field("email", fieldNames.email, email, setEmail, "email", 120)}
+                    {field("phone", fieldNames.phone, phone, setPhone, "tel", 14)}
                   </div>
                   <label className="flex min-h-12 cursor-pointer items-center gap-3 border-t pt-3 text-[.9375rem] font-bold">
                     <ReceiptIndianRupee aria-hidden className="size-5 shrink-0 text-brand-action" />
@@ -844,38 +820,21 @@ export default function DonationDialog({ start, close }: { start: Start; close: 
                         t.panLabel,
                         pan,
                         (v) => setPan(v.toUpperCase()),
-                        "ABCDE1234F",
                         "off",
                         10,
+                        "ABCDE1234F",
                       )}
                       {field(
                         "address",
                         t.addressLabel,
                         address,
                         setAddress,
-                        t.addressPlaceholder,
                         "street-address",
                         300,
+                        t.addressPlaceholder,
                       )}
                     </div>
                   )}
-                  <div className="flex flex-wrap justify-between gap-x-2 text-[.8125rem] font-semibold text-muted-foreground underline underline-offset-4">
-                    {[
-                      ["/privacy-policy-2", tr("Privacy policy", "गोपनीयता नीति")],
-                      ["/terms-and-conditions", tr("Terms", "नियम और शर्तें")],
-                      ["/refund-cancellation", tr("Refund policy", "धनवापसी नीति")],
-                    ].map(([href, text]) => (
-                      <a
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-11 items-center"
-                        key={href}
-                        href={href}
-                      >
-                        {text}
-                      </a>
-                    ))}
-                  </div>
                 </>
               ) : (
                 <>
