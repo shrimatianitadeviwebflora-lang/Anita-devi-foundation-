@@ -38,24 +38,28 @@ type ContactInput = {
   message: string;
 };
 
+export const validateContactSearch = (search: Record<string, unknown>): { volunteer?: boolean } =>
+  search["volunteer"] === true ? { volunteer: true } : {};
+
+export const contactHead = () => ({
+  meta: [
+    { title: "Contact Us — Shrimati Anita Devi Foundation" },
+    {
+      name: "description",
+      content:
+        "Call +91 95607 72533, email us, or visit our Delhi or Bihar offices for donations, 80G receipts, or volunteering.",
+    },
+    { property: "og:title", content: "Contact Us — Shrimati Anita Devi Foundation" },
+    { property: "og:description", content: "Call, email, or visit our Delhi or Bihar offices." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
+  ],
+});
+
 export const Route = createFileRoute("/contact-us")({
-  validateSearch: (search: Record<string, unknown>): { volunteer?: boolean } =>
-    search["volunteer"] === true ? { volunteer: true } : {},
-  head: () => ({
-    meta: [
-      { title: "Contact Us — Shrimati Anita Devi Foundation" },
-      {
-        name: "description",
-        content:
-          "Call +91 95607 72533, email us, or visit our Delhi or Bihar offices for donations, 80G receipts, or volunteering.",
-      },
-      { property: "og:title", content: "Contact Us — Shrimati Anita Devi Foundation" },
-      { property: "og:description", content: "Call, email, or visit our Delhi or Bihar offices." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
-  component: ContactPage,
+  validateSearch: validateContactSearch,
+  head: contactHead,
+  component: () => <ContactPage volunteer={Route.useSearch().volunteer} />,
 });
 
 const topicIcons = [Utensils, HandHeart, CalendarHeart, ReceiptText, MessageCircle];
@@ -78,7 +82,7 @@ const fieldLabel = "block font-display text-base font-extrabold text-brand-ink";
 const fieldStyle =
   "mt-2 w-full scroll-mt-32 rounded-xl border border-brand-ink/25 bg-background px-4 text-base md:text-base font-medium text-brand-ink shadow-none placeholder:font-normal focus-visible:outline-hidden focus-visible:border-brand-action focus-visible:ring-2 focus-visible:ring-brand-action/25 aria-invalid:border-destructive";
 
-function ContactPage() {
+export function ContactPage({ volunteer }: { volunteer: boolean | undefined }) {
   const { locale, isHindi } = useI18n();
   const ui = getUi(locale);
   const t = ui.contact;
@@ -88,7 +92,6 @@ function ContactPage() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const { volunteer } = Route.useSearch();
   const [topicIndex, setTopicIndex] = useState(volunteer ? 1 : 0);
   const [message, setMessage] = useState("");
   const [errors, setErrors] = useState<Partial<Record<keyof ContactInput, string>>>({});

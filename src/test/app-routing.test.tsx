@@ -22,6 +22,7 @@ const EXPECTED_PATHS = [
   "/gallery",
   "/transparency",
   "/contact-us",
+  "/contact",
   "/donate",
   "/privacy-policy-2",
   "/terms-and-conditions",

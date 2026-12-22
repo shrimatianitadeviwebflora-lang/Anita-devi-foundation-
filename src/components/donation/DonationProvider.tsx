@@ -1,6 +1,7 @@
 import {
   createContext,
   forwardRef,
+  useCallback,
   useEffect,
   useContext,
   useState,
@@ -15,9 +16,11 @@ import {
   MAX_DONATION_RUPEES,
   type DonationInput,
 } from "@/lib/donation-rules";
-import { savedSession } from "./checkout";
+import { receiptSessionKey, savedSession, sessionKey } from "./checkout";
 import { useI18n } from "@/lib/i18n";
+import { isCapturedDonation, type PaymentResult } from "@/lib/payment";
 import { loadDialog, loadedDialog, warmDialog } from "./dialog-loader";
+import { trackMetaDonate } from "./meta-pixel";
 
 export type Start = {
   cause: DonationInput["cause"];
@@ -27,6 +30,11 @@ export type Start = {
 };
 type Options = { cause?: string; amount?: number; amountConfirmed?: boolean };
 const OpenDonation = createContext<(trigger: HTMLElement, options?: Options) => void>(() => {});
+const DonationOutcome = createContext<PaymentResult | undefined>(undefined);
+
+export function useDonationOutcome() {
+  return useContext(DonationOutcome);
+}
 export const DonationButton = forwardRef<
   HTMLButtonElement,
   ComponentPropsWithoutRef<"button"> & { search?: Options }
@@ -57,6 +65,7 @@ export function DonationProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { isHindi } = useI18n();
   const [start, setStart] = useState<Start | null>(null);
+  const [outcome, setOutcome] = useState<PaymentResult>();
 
   const [DonationDialog, setDialog] = useState<typeof import("./DonationDialog").default>();
   const [loadState, setLoadState] = useState<"waiting" | "error" | null>(null);
@@ -89,10 +98,28 @@ export function DonationProvider({ children }: { children: ReactNode }) {
     };
   }, [start, DonationDialog]);
 
-  function close() {
+  const close = useCallback(() => {
     setStart(null);
     setLoadState(null);
-  }
+  }, []);
+
+  const settle = useCallback(
+    (token: string, result: PaymentResult, track: boolean) => {
+      const captured = isCapturedDonation(result);
+      try {
+        if (sessionStorage.getItem(sessionKey) === token) sessionStorage.removeItem(sessionKey);
+        if (captured) sessionStorage.setItem(receiptSessionKey, token);
+        else sessionStorage.removeItem(receiptSessionKey);
+      } catch {
+        // The current navigation can still show the outcome without storage.
+      }
+      setOutcome(result);
+      close();
+      if (captured && track) trackMetaDonate(result);
+      void router.navigate({ to: captured ? "/donation-confirmation" : "/contact", replace: true });
+    },
+    [close, router],
+  );
   function open(trigger: HTMLElement, options?: Options) {
     if (start && loadState !== "error") return;
     setLoadState(null);
@@ -123,8 +150,8 @@ export function DonationProvider({ children }: { children: ReactNode }) {
   }
   return (
     <OpenDonation.Provider value={open}>
-      {children}
-      {start && DonationDialog && <DonationDialog start={start} close={close} />}
+      <DonationOutcome.Provider value={outcome}>{children}</DonationOutcome.Provider>
+      {start && DonationDialog && <DonationDialog start={start} close={close} onSettled={settle} />}
       {start && !DonationDialog && loadState && (
         <div className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[80] mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-brand-ink px-4 py-2 text-sm font-semibold text-white shadow-lg">
           <span role="status">

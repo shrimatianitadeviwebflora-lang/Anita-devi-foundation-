@@ -1205,7 +1205,7 @@ export const uiEn = {
   },
   donationConfirmation: {
     eyebrow: "After you donate",
-    title: "Thank you for your kind heart.",
+    title: "Verify a UPI or bank transfer",
     intro:
       "If you have completed a UPI scan or bank transfer to Shrimati Anita Devi Foundation, follow these simple steps so our team can verify your payment and email your official receipt.",
     ctaPrimary: "Open Donation Form",

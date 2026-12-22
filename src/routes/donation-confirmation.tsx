@@ -1,6 +1,9 @@
-import { DonationButton } from "@/components/donation/DonationProvider";
+import { useEffect, useState } from "react";
+import { DonationButton, useDonationOutcome } from "@/components/donation/DonationProvider";
+import { paymentRequest, receiptSessionKey } from "@/components/donation/checkout";
+import { receiptDocument } from "@/components/donation/receipt";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CheckCircle2, Mail, Phone, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Download, Mail, Phone, ShieldCheck } from "lucide-react";
 import { ArrowIcon } from "@/components/site/ArrowLink";
 import {
   AnimatedStoryCardsGrid,
@@ -14,6 +17,8 @@ import { Button } from "@/components/ui/button";
 import { getOrg } from "@/content/site";
 import { getUi } from "@/content/ui";
 import { useDocumentTitle, useI18n } from "@/lib/i18n";
+import { formatINR } from "@/lib/donation-rules";
+import { isCapturedDonation, type CapturedDonation } from "@/lib/payment";
 
 export const Route = createFileRoute("/donation-confirmation")({
   head: () => ({
@@ -40,6 +45,87 @@ export const Route = createFileRoute("/donation-confirmation")({
 });
 
 function DonationConfirmationPage() {
+  const outcome = useDonationOutcome();
+  const captured = outcome && isCapturedDonation(outcome) ? outcome : undefined;
+  const [restored, setRestored] = useState<CapturedDonation>();
+
+  useEffect(() => {
+    if (outcome) return;
+    const controller = new AbortController();
+    // Refresh the receipt using this tab's private token. URL parameters are never proof.
+    try {
+      const token = sessionStorage.getItem(receiptSessionKey);
+      if (token) {
+        void paymentRequest("status", token, { refresh: false }, controller.signal).then(
+          (result) => {
+            if (!controller.signal.aborted && isCapturedDonation(result)) setRestored(result);
+          },
+          () => {
+            /* The public receipt guide is still available. */
+          },
+        );
+      }
+    } catch {
+      // Storage may be disabled.
+    }
+    return () => controller.abort();
+  }, [outcome]);
+
+  const receipt = captured ?? (outcome ? undefined : restored);
+  return receipt ? <VerifiedReceipt result={receipt} /> : <ReceiptGuide />;
+}
+
+function VerifiedReceipt({ result }: { result: CapturedDonation }) {
+  const { isHindi } = useI18n();
+  const title = result.receipt.test
+    ? isHindi
+      ? "परीक्षण भुगतान की पुष्टि हुई"
+      : "Test payment verified"
+    : isHindi
+      ? "आपके उदार दान के लिए धन्यवाद!"
+      : "Thank you for your generous donation!";
+  const description = isHindi
+    ? "भुगतान की पुष्टि हो गई है। आपकी रसीद तैयार है।"
+    : "Payment verified. Your receipt is ready.";
+  useDocumentTitle(title, description);
+
+  function download() {
+    const url = URL.createObjectURL(
+      new Blob([receiptDocument(result, isHindi)], { type: "text/html;charset=utf-8" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = result.receipt.number + ".html";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  return (
+    <section className="border-b border-brand/20 surface-daylight-green">
+      <div className="container-site section-y space-y-5">
+        <CheckCircle2 aria-hidden className="size-9 text-brand-action" />
+        <h1 className="text-display text-balance">{title}</h1>
+        <p role="status" className="text-lg text-muted-foreground">
+          {description}
+        </p>
+        <p className="font-display text-2xl font-extrabold">{formatINR(result.amount / 100)}</p>
+        {result.receipt.taxRequested && (
+          <p>
+            {isHindi
+              ? "80G अनुरोध समीक्षा के लिए प्राप्त हुआ।"
+              : "80G request received for review."}
+          </p>
+        )}
+        <Button onClick={download} size="lg">
+          <Download aria-hidden />
+          {isHindi ? "रसीद डाउनलोड करें" : "Download receipt"}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+function ReceiptGuide() {
   const { locale } = useI18n();
   const ui = getUi(locale);
   const t = ui.donationConfirmation;

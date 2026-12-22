@@ -2,6 +2,7 @@ import type { DonationRequest, PaymentProof, PaymentResult } from "@/lib/payment
 
 export type Session = { token: string; donor?: DonationRequest };
 export const sessionKey = "adf.donation.active.v1";
+export const receiptSessionKey = "adf.donation.receipt.v1";
 export function savedSession(): Session | null {
   try {
     const token = sessionStorage.getItem(sessionKey);

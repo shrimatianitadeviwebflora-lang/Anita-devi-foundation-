@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { donationInputSchema } from "../lib/donation-rules";
+import { isCapturedDonation } from "../lib/payment";
 import type { DonationRequest, PaymentResult, PaymentStatus } from "../lib/payment";
 import { donationEmailKinds, sendDonationEmail, type DonationEmailConfig } from "./donation-email";
 import { initialize, remoteStore } from "./donation-store";
@@ -278,13 +279,18 @@ async function reconcile(
   if (captured && order.status === "paid" && order.amount_paid === order.amount)
     status = "captured";
   else if (items.some((p) => p.status === "authorized")) status = "authorized";
+  else if (expectedPayment && !items.some((p) => p.id === expectedPayment)) status = "pending";
   else if (
     order.status !== "paid" &&
     !order.amount_paid &&
     items.every((p) => p.status === "failed")
   ) {
     if (items.length) status = "failed";
-    else if (order.status === "created") {
+    else if (
+      order.status === "created" &&
+      row.status !== "pending" &&
+      row.status !== "authorized"
+    ) {
       status =
         Date.now() - Number(row.created) > 1800000
           ? "expired"
@@ -380,10 +386,6 @@ function json(value: unknown, status = 200) {
     headers: { "cache-control": "private, no-store", "x-content-type-options": "nosniff" },
   });
 }
-function safeCallbackNext(request: Request) {
-  const rawNext = new URL(request.url).searchParams.get("next") ?? "/donate";
-  return /^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?$/i.test(rawNext) ? rawNext : "/donate";
-}
 function redirectResponse(location: string) {
   return new Response(null, {
     status: 303,
@@ -413,7 +415,7 @@ async function parseCallbackFields(request: Request): Promise<Record<string, str
 async function hostedCallback(c: Config, request: Request, ip: string) {
   check(request.method === "GET" || request.method === "POST", "method", 405);
   await rateLimit(c, ip + ":callback", 120);
-  const nextPath = safeCallbackNext(request);
+  let outcome: PaymentResult | undefined;
   if (request.method === "POST") {
     try {
       const fields = await parseCallbackFields(request);
@@ -429,21 +431,25 @@ async function hostedCallback(c: Config, request: Request, ip: string) {
           row &&
           (await validSignature(c.secret, sig.data, encoder.encode(oid.data + "|" + pid.data)))
         ) {
-          await reconcile(c, row, pid.data);
+          outcome = await reconcile(c, row, pid.data);
         }
       } else if (fields["error[metadata]"]) {
         const meta = JSON.parse(fields["error[metadata]"]) as { order_id?: unknown };
         const failedOrder = orderId.safeParse(meta?.order_id);
         if (failedOrder.success) {
           const row = await lookup(c, "order_id", failedOrder.data);
-          if (row) await reconcile(c, row, undefined, true);
+          if (row) outcome = await reconcile(c, row);
         }
       }
     } catch {
       /* Redirect back to origin so client recovery checks durable order status cleanly. */
     }
   }
-  return redirectResponse(c.origin + nextPath);
+  if (outcome && isCapturedDonation(outcome))
+    return redirectResponse(c.origin + "/donation-confirmation");
+  if (outcome?.status === "failed" || outcome?.status === "cancelled")
+    return redirectResponse(c.origin + "/contact");
+  return redirectResponse(c.origin + "/donate");
 }
 export async function handlePayment(request: Request, c: Config) {
   try {

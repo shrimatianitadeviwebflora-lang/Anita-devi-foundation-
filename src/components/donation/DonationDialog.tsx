@@ -37,6 +37,7 @@ import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { preloadCheckout, savedSession, startSession } from "./checkout";
 import { PaymentStep } from "./PaymentStep";
+import type { PaymentResult } from "@/lib/payment";
 import { DonationSelect } from "./DonationSelect";
 import type { Start } from "./DonationProvider";
 
@@ -60,7 +61,15 @@ function ToggleTrack() {
   );
 }
 
-export default function DonationDialog({ start, close }: { start: Start; close: () => void }) {
+export default function DonationDialog({
+  start,
+  close,
+  onSettled,
+}: {
+  start: Start;
+  close: () => void;
+  onSettled: (token: string, result: PaymentResult, track: boolean) => void;
+}) {
   const router = useRouter();
   const [payment, setPayment] = useState(savedSession);
   const [storageError, setStorageError] = useState(false);
@@ -476,6 +485,7 @@ export default function DonationDialog({ start, close }: { start: Start; close: 
     return (
       <PaymentStep
         session={payment}
+        onSettled={onSettled}
         onClose={() => dismiss()}
         onEdit={(bank = false) => {
           setPayment(null);

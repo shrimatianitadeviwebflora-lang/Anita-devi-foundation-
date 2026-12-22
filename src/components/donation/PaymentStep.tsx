@@ -1,16 +1,14 @@
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import * as Dialog from "@radix-ui/react-dialog";
-import { CircleCheck, Clock3, Download, LoaderCircle, ShieldCheck, X } from "lucide-react";
+import { Clock3, LoaderCircle, ShieldCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { causeById, getOrg, org } from "@/content/site";
 import { getUi } from "@/content/ui";
 import { formatINR } from "@/lib/donation-rules";
 import { useI18n } from "@/lib/i18n";
-import type { PaymentProof, PaymentResult } from "@/lib/payment";
-import { receiptDocument } from "./receipt";
+import { isCapturedDonation, type PaymentProof, type PaymentResult } from "@/lib/payment";
 import { loadCheckout, paymentRequest, sessionKey, type Session } from "./checkout";
-import { trackMetaDonate } from "./meta-pixel";
 
 type Phase =
   | "missing"
@@ -18,23 +16,23 @@ type Phase =
   | "checkout"
   | "checking"
   | "pending"
-  | "complete"
   | "offline"
   | "unavailable"
   | "retry"
   | "expired";
 type Action = "create" | "recover" | "retry" | "check";
-const canOpen = (r: PaymentResult) =>
-  ["created", "failed", "cancelled"].includes(r.status) && !!r.orderId && !!r.key;
+const canOpen = (r: PaymentResult) => r.status === "created" && !!r.orderId && !!r.key;
 
 export function PaymentStep({
   session,
   onClose,
   onEdit,
+  onSettled,
 }: {
   session: Session;
   onClose: () => void;
   onEdit: (bank?: boolean) => void;
+  onSettled: (token: string, result: PaymentResult, track: boolean) => void;
 }) {
   const { isHindi, locale } = useI18n();
   const t = (en: string, hi: string) => (isHindi ? hi : en);
@@ -55,7 +53,7 @@ export function PaymentStep({
     let checkoutOpen = false,
       finished = false,
       closed = false,
-      confirmedBySdk = false;
+      awaitingProvider = false;
     const deadline = () => Date.now() + 90000;
     let until = deadline();
     const stop = () => {
@@ -73,12 +71,13 @@ export function PaymentStep({
     }
     function display(r: PaymentResult) {
       setRecord(r);
-      if (r.status === "captured" && r.receipt) {
+      if (isCapturedDonation(r) || r.status === "failed" || r.status === "cancelled") {
         finished = true;
+        // Restoring an already-completed checkout on entry only displays its receipt.
+        const track = action.type !== "recover" || checks > 0;
         stop();
         closeCheckout();
-        trackMetaDonate(r);
-        setPhase("complete");
+        onSettled(token, r, track);
         return true;
       }
       return false;
@@ -108,7 +107,7 @@ export function PaymentStep({
           signal,
         );
         if (signal.aborted || version !== revision || display(r)) return;
-        if (!checkoutOpen && !confirmedBySdk) {
+        if (!checkoutOpen && !awaitingProvider) {
           if (r.status === "expired") {
             setPhase("expired");
             return;
@@ -136,8 +135,8 @@ export function PaymentStep({
     function checkoutEnded(proof?: PaymentProof) {
       if (finished || signal.aborted || (!checkoutOpen && !proof)) return;
       checkoutOpen = false;
-      closed = !proof;
-      confirmedBySdk = !!proof;
+      closed = !proof && !awaitingProvider;
+      awaitingProvider ||= !!proof;
       until = deadline();
       checks = 0;
       void check(proof);
@@ -206,7 +205,9 @@ export function PaymentStep({
             gateway?.on("payment.failed", () => {
               if (checkoutOpen) {
                 closeCheckout();
-                closed = true;
+                awaitingProvider = true;
+                until = deadline();
+                checks = 0;
                 void check();
               }
             });
@@ -230,6 +231,8 @@ export function PaymentStep({
     function visibility() {
       if (document.hidden) {
         background = true;
+        // Switching to a UPI app can precede the first payment entry in Razorpay.
+        if (checkoutOpen) awaitingProvider = true;
         return;
       }
       if (background) {
@@ -255,12 +258,10 @@ export function PaymentStep({
       window.removeEventListener("pageshow", resume);
       window.removeEventListener("online", resume);
     };
-  }, [action, session, isHindi]);
+  }, [action, session, isHindi, onSettled]);
 
-  const receipt = record?.receipt;
   const amount = formatINR(record ? record.amount / 100 : (session.donor?.amount ?? 0));
   const busy = phase === "checking" || phase === "opening";
-  const paid = phase === "complete" && !!receipt;
   const cause = record?.cause ?? session.donor?.cause;
   const purpose =
     cause === "general"
@@ -274,15 +275,6 @@ export function PaymentStep({
       t(
         "If money was debited, contact the foundation before donating again.",
         "अगर पैसे कटे हैं, तो दोबारा दान करने से पहले फाउंडेशन से संपर्क करें।",
-      ),
-    ],
-    complete: [
-      receipt?.test
-        ? t("Test payment verified", "परीक्षण भुगतान की पुष्टि हुई")
-        : t("Thank you for your generous donation!", "आपके उदार दान के लिए धन्यवाद!"),
-      t(
-        "Payment verified. Your receipt is ready.",
-        "भुगतान की पुष्टि हो गई है। आपकी रसीद तैयार है।",
       ),
     ],
     opening: [
@@ -310,23 +302,13 @@ export function PaymentStep({
       t("Checkout session expired", "भुगतान सत्र समाप्त हो गया"),
       t("Check the status before starting a new donation.", "नया दान करने से पहले स्थिति जाँचें।"),
     ],
-    retry: record?.timedOut
-      ? [
-          t("Payment timed out", "भुगतान का समय समाप्त हुआ"),
-          t(
-            "The payment wasn’t approved in time. If money was debited, check the status before retrying.",
-            "समय पर भुगतान की अनुमति नहीं मिली। अगर पैसे कटे हैं तो दोबारा कोशिश से पहले स्थिति जाँचें।",
-          ),
-        ]
-      : [
-          record?.status === "failed"
-            ? t("Payment failed", "भुगतान विफल हुआ")
-            : t("Payment incomplete", "भुगतान अधूरा है"),
-          t(
-            "If your account was debited, check the status before trying again.",
-            "अगर पैसे कटे हैं, तो फिर से भुगतान करने से पहले स्थिति जाँचें।",
-          ),
-        ],
+    retry: [
+      t("Payment incomplete", "भुगतान अधूरा है"),
+      t(
+        "If your account was debited, check the status before trying again.",
+        "अगर पैसे कटे हैं, तो फिर से भुगतान करने से पहले स्थिति जाँचें।",
+      ),
+    ],
     checking: [
       t("Verifying your payment…", "भुगतान की पुष्टि हो रही है…"),
       t("Please do not make another payment yet.", "अभी दोबारा भुगतान न करें।"),
@@ -342,7 +324,6 @@ export function PaymentStep({
   function leave(edit = false, bank = false) {
     if (busy) return;
     if (
-      paid ||
       phase === "missing" ||
       phase === "expired" ||
       phase === "offline" ||
@@ -356,17 +337,6 @@ export function PaymentStep({
       }
     if (edit && session.donor) onEdit(bank);
     else onClose();
-  }
-  function download() {
-    if (!paid || !receipt) return;
-    const url = URL.createObjectURL(
-      new Blob([receiptDocument(record, isHindi)], { type: "text/html;charset=utf-8" }),
-    );
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = receipt.number + ".html";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   if (phase === "checkout") return null;
   const [title, text] = messages[phase];
@@ -404,8 +374,6 @@ export function PaymentStep({
                   aria-hidden
                   className="size-7 text-brand-action motion-safe:animate-spin"
                 />
-              ) : paid ? (
-                <CircleCheck aria-hidden className="size-8 text-brand-action" />
               ) : (
                 <Clock3 aria-hidden className="size-7 text-brand-action" />
               )}
@@ -420,45 +388,14 @@ export function PaymentStep({
               <div className="space-y-2 rounded-2xl bg-mint p-4 text-sm">
                 <p className="font-semibold">{purpose}</p>
                 <strong className="block font-display text-2xl font-extrabold">{amount}</strong>
-                {paid && receipt && (
-                  <>
-                    {receipt.test && <b>TEST PAYMENT</b>}
-                    <p>
-                      {receipt.name} ·{" "}
-                      {new Date(receipt.date).toLocaleDateString(isHindi ? "hi-IN" : "en-IN", {
-                        timeZone: "Asia/Kolkata",
-                        dateStyle: "medium",
-                      })}
-                    </p>
-                    <p>
-                      {t("Payment", "भुगतान")} · {receipt.paymentId}
-                    </p>
-                    {receipt.taxRequested && (
-                      <p>
-                        {t(
-                          "80G request received for review.",
-                          "80G अनुरोध समीक्षा के लिए प्राप्त हुआ।",
-                        )}
-                      </p>
-                    )}
-                  </>
-                )}
                 {record && (
                   <p className="select-all text-xs">
-                    {paid ? t("Receipt", "रसीद") : t("Reference", "संदर्भ")} · {record.reference}
+                    {t("Reference", "संदर्भ")} · {record.reference}
                   </p>
                 )}
               </div>
             )}
-            {paid ? (
-              <Button
-                className="min-h-13 w-full rounded-[.875rem] bg-brand bg-none font-bold"
-                onClick={download}
-              >
-                <Download aria-hidden />
-                {t("Download receipt", "रसीद डाउनलोड करें")}
-              </Button>
-            ) : busy ? (
+            {busy ? (
               <p className="flex items-center gap-2 text-sm text-muted-foreground">
                 <ShieldCheck aria-hidden className="size-4" /> Razorpay
               </p>

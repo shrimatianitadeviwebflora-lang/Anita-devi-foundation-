@@ -1,6 +1,6 @@
 import type { Locale } from "@/lib/i18n";
 
-// Migrated verbatim from the previous website's policy pages.
+// Based on the previous website's policy pages.
 export type LegalBlock = { t: "h" | "p"; v: string } | { t: "ul"; v: string[] };
 export type LegalSlug =
   "privacy-policy-2" | "terms-and-conditions" | "refund-cancellation" | "disclaimers";
@@ -40,6 +40,10 @@ export const legalPages: Record<LegalSlug, { title: string; blocks: LegalBlock[]
       {
         t: "p",
         v: "Our website uses small browser cookies to remember simple preferences — such as whether you chose English or Hindi — so the site works smoothly for you. You can turn off cookies anytime in your browser settings.",
+      },
+      {
+        t: "p",
+        v: "If you allow ad measurement, Meta Pixel receives page visits and verified donation events with the amount and currency when available. Meta Pixel may use cookies and receive browser and page information. You can change your choice at any time under Ad measurement settings in the footer.",
       },
       {
         t: "h",

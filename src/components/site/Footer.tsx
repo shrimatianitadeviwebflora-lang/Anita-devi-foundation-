@@ -18,6 +18,7 @@ import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { ArrowIcon } from "./ArrowLink";
 import { Logo } from "./Logo";
+import { MetaPixelConsent } from "./MetaPixelConsent";
 
 export function Footer() {
   const { locale, isHindi } = useI18n();
@@ -284,6 +285,9 @@ export function Footer() {
                 </Link>
               </li>
             ))}
+            <li>
+              <MetaPixelConsent />
+            </li>
           </ul>
         </div>
       </div>

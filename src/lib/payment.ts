@@ -24,3 +24,16 @@ export type PaymentResult = {
     taxRequested: boolean;
   };
 };
+
+export type CapturedDonation = PaymentResult & {
+  status: "captured";
+  receipt: NonNullable<PaymentResult["receipt"]>;
+};
+
+export function isCapturedDonation(result: PaymentResult): result is CapturedDonation {
+  return (
+    result.status === "captured" &&
+    !!result.reference &&
+    result.receipt?.number === result.reference
+  );
+}

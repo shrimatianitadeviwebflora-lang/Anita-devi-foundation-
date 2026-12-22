@@ -1,4 +1,7 @@
 import { DonationProvider } from "@/components/donation/DonationProvider";
+import { META_PIXEL_ID, metaConsentKey } from "@/components/donation/meta-pixel";
+import { receiptSessionKey, sessionKey } from "@/components/donation/checkout";
+import type { PaymentResult } from "@/lib/payment";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -34,6 +37,7 @@ import { Route as InvolvedRoute } from "@/routes/get-involved";
 import { Route as GalleryRoute } from "@/routes/gallery";
 import { Route as TransparencyRoute } from "@/routes/transparency";
 import { Route as ContactRoute } from "@/routes/contact-us";
+import { Route as ContactAliasRoute } from "@/routes/contact";
 import { Route as DonateRoute } from "@/routes/donate";
 import { Route as PrivacyRoute } from "@/routes/privacy-policy-2";
 import { Route as RefundRoute } from "@/routes/refund-cancellation";
@@ -47,11 +51,14 @@ afterEach(() => {
   }
   try {
     window.localStorage?.removeItem?.("adf_locale");
+    window.localStorage?.removeItem?.(metaConsentKey);
   } catch {
     /* ignore in environments without storage file */
   }
   document.cookie = "adf_locale=; path=/; max-age=0";
   document.documentElement.lang = "en";
+  delete window.fbq;
+  vi.unstubAllGlobals();
 });
 
 function buildTestRouter(initialPath: string) {
@@ -161,6 +168,12 @@ function buildTestRouter(initialPath: string) {
     }),
     createRoute({
       getParentRoute: () => root,
+      path: "/contact",
+      validateSearch: ContactAliasRoute.options.validateSearch!,
+      component: ContactAliasRoute.options.component!,
+    }),
+    createRoute({
+      getParentRoute: () => root,
       path: "/contact-us",
       validateSearch: ContactRoute.options.validateSearch!,
       component: ContactRoute.options.component!,
@@ -201,6 +214,49 @@ function appealDonateButton() {
   return document.querySelector<HTMLButtonElement>(
     '#donation-form button[aria-haspopup="dialog"]',
   )!;
+}
+
+const checkoutResult = {
+  amount: 50100,
+  reference: "ADF-site-checkout",
+  cause: "food",
+  orderId: "order_fixture123",
+  key: "rzp_live_fixture",
+} as const;
+
+function stubDonationCheckout() {
+  const open = vi.fn();
+  const on = vi.fn();
+  const options: ConstructorParameters<NonNullable<Window["Razorpay"]>>[0][] = [];
+  vi.stubGlobal(
+    "Razorpay",
+    class {
+      constructor(config: (typeof options)[number]) {
+        options.push(config);
+      }
+      open = open;
+      on = on;
+      close() {}
+    },
+  );
+  return { open, on, options };
+}
+
+async function submitDonationDetails() {
+  await screen.findByRole("heading", { name: /Support our Mission/i });
+  fireEvent.click(appealDonateButton());
+  const form = within(await screen.findByRole("dialog"));
+  fireEvent.change(form.getByLabelText(/Full name/), { target: { value: "Asha Devi" } });
+  fireEvent.change(form.getByLabelText(/Email address/), { target: { value: "asha@example.org" } });
+  fireEvent.change(form.getByLabelText(/Mobile number/), { target: { value: "9876543210" } });
+  fireEvent.click(form.getByRole("button", { name: "Donate ₹501" }));
+}
+
+function stubConsentedPixel() {
+  const fbq = vi.fn();
+  window.fbq = fbq;
+  localStorage.setItem(metaConsentKey, "granted");
+  return () => fbq.mock.calls.filter((call) => call[2] === "Donate");
 }
 
 describe("Website end-to-end flows", () => {
@@ -692,6 +748,138 @@ describe("Website end-to-end flows", () => {
     }
   });
 
+  it("waits for backend capture, then opens the confirmation route and counts the donation once", async () => {
+    const donateCalls = stubConsentedPixel();
+    const { open, options } = stubDonationCheckout();
+    const captured: PaymentResult = {
+      ...checkoutResult,
+      status: "captured",
+      receipt: {
+        number: checkoutResult.reference,
+        name: "Asha Devi",
+        paymentId: "pay_fixture123",
+        date: "2026-12-22T00:00:00Z",
+        test: false,
+        taxRequested: false,
+      },
+    };
+    const api = vi.fn(async (url: string) =>
+      Response.json(
+        url.endsWith("create")
+          ? { ...checkoutResult, status: "created" }
+          : url.endsWith("verify")
+            ? { ...checkoutResult, status: "authorized" }
+            : captured,
+      ),
+    );
+    vi.stubGlobal("fetch", api);
+    const { router } = await renderAt("/donate?utm_source=facebook");
+    await submitDonationDetails();
+    await waitFor(() => expect(open).toHaveBeenCalledOnce());
+    expect(donateCalls()).toEqual([]);
+
+    const proof = {
+      razorpay_order_id: checkoutResult.orderId,
+      razorpay_payment_id: captured.receipt!.paymentId,
+      razorpay_signature: "0".repeat(64),
+    };
+    act(() => options[0]!.handler(proof));
+    expect(await screen.findByText("Your payment is being verified.")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/donate");
+    expect(donateCalls()).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Check payment status" }));
+
+    expect(await screen.findByText("Payment verified. Your receipt is ready.")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/donation-confirmation");
+    expect(screen.getByRole("button", { name: "Download receipt" })).toBeInTheDocument();
+    expect(sessionStorage.getItem(sessionKey)).toBeNull();
+    act(() => options[0]!.handler(proof));
+    expect(donateCalls()).toEqual([
+      ["trackSingle", META_PIXEL_ID, "Donate", { value: 501, currency: "INR" }],
+    ]);
+
+    await renderAt("/donation-confirmation");
+    expect(await screen.findByText("Payment verified. Your receipt is ready.")).toBeInTheDocument();
+    expect(api.mock.calls.map(([url]) => url)).toEqual([
+      "/api/donations/create",
+      "/api/donations/verify",
+      "/api/donations/status",
+      "/api/donations/status",
+    ]);
+    expect(donateCalls()).toHaveLength(1);
+  });
+
+  it.each(["failed", "cancelled"] as const)(
+    "takes a verified %s checkout to the working contact route",
+    async (status) => {
+      const donateCalls = stubConsentedPixel();
+      const { open, on, options } = stubDonationCheckout();
+      const api = vi.fn(async (url: string, init: RequestInit) => {
+        const data = JSON.parse(String(init.body));
+        if (url.endsWith("create")) return Response.json({ ...checkoutResult, status: "created" });
+        expect(data.closed).toBe(status === "cancelled");
+        return Response.json({ ...checkoutResult, status });
+      });
+      vi.stubGlobal("fetch", api);
+      const { router } = await renderAt("/donate");
+      await submitDonationDetails();
+      await waitFor(() => expect(open).toHaveBeenCalledOnce());
+      act(() => {
+        if (status === "cancelled") options[0]!.modal.ondismiss();
+        else on.mock.calls[0]![1]();
+      });
+      expect(await screen.findByText(`Payment ${status}.`)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: /contact us/i })).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe("/contact");
+      expect(sessionStorage.getItem(sessionKey)).toBeNull();
+      expect(donateCalls()).toEqual([]);
+    },
+  );
+
+  it("does not trust a direct confirmation URL, even if it carries payment or status parameters", async () => {
+    const donateCalls = stubConsentedPixel();
+    const api = vi.fn();
+    vi.stubGlobal("fetch", api);
+    await renderAt(
+      "/donation-confirmation?status=captured&razorpay_payment_id=pay_fake123&value=501",
+    );
+    expect(
+      screen.getByRole("heading", { name: "Verify a UPI or bank transfer" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Download receipt" })).not.toBeInTheDocument();
+    expect(sessionStorage.getItem(receiptSessionKey)).toBeNull();
+    expect(api).not.toHaveBeenCalled();
+    expect(donateCalls()).toEqual([]);
+  });
+
+  it("shows an already captured receipt on checkout recovery without sending Donate on refresh", async () => {
+    const donateCalls = stubConsentedPixel();
+    const token = crypto.randomUUID();
+    const reference = "ADF-recovered-capture";
+    sessionStorage.setItem(sessionKey, token);
+    const api = vi.fn(async () =>
+      Response.json({
+        ...checkoutResult,
+        reference,
+        status: "captured",
+        receipt: {
+          number: reference,
+          name: "Asha Devi",
+          paymentId: "pay_recovered123",
+          date: "2026-12-22T00:00:00Z",
+          test: false,
+          taxRequested: false,
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", api);
+    const { router } = await renderAt("/donate");
+    expect(await screen.findByText("Payment verified. Your receipt is ready.")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/donation-confirmation");
+    expect(api).toHaveBeenCalledOnce();
+    expect(donateCalls()).toEqual([]);
+  });
+
   it.each([
     "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36",
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1",
@@ -744,7 +932,7 @@ describe("Website end-to-end flows", () => {
       expect(submitSpy).not.toHaveBeenCalled();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       act(() => options[0]!.modal.ondismiss());
-      await screen.findByText("Payment incomplete");
+      await screen.findByText("Payment cancelled.");
       expect(api.mock.calls.map(([url]) => url)).toEqual([
         "/api/donations/create",
         "/api/donations/status",
@@ -803,6 +991,9 @@ describe("Website end-to-end flows", () => {
   });
 
   it("opens the appeal at #donation-form, validates 80G fields and displays manual bank details", async () => {
+    const donateCalls = stubConsentedPixel();
+    const api = vi.fn();
+    vi.stubGlobal("fetch", api);
     await renderAt("/donate?cause=food#donation-form");
     expect(
       await screen.findByRole("heading", { name: /Support our Mission/i }),
@@ -848,6 +1039,9 @@ describe("Website end-to-end flows", () => {
     const bankDialog = within(screen.getByRole("dialog"));
     expect(bankDialog.getByText("2221258042647284")).toBeInTheDocument();
     expect(bankDialog.getByText("AUBL0002580")).toBeInTheDocument();
+    expect(bankDialog.getByText(/for manual confirmation/i)).toBeInTheDocument();
+    expect(api).not.toHaveBeenCalled();
+    expect(donateCalls()).toEqual([]);
   });
 
   it("opens the contact form with volunteering selected", async () => {

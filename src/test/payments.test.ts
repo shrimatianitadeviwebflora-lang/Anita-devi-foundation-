@@ -225,6 +225,21 @@ describe("Donation API with provider fixtures and real SQLite transactions", () 
     order.receipt = "another";
     expect((await post("status", { token })).status).toBe(409);
   });
+  it("keeps signed or authorized UPI attempts pending when Razorpay's payment list temporarily has no entry", async () => {
+    await create();
+    expect(await (await post("verify", proof)).json()).toMatchObject({ status: "pending" });
+    expect(await (await post("status", { token, closed: true })).json()).toMatchObject({
+      status: "pending",
+    });
+    payments = [{ ...payment, status: "authorized", captured: false }];
+    expect(await (await post("status", { token })).json()).toMatchObject({ status: "authorized" });
+    payments = [];
+    expect(await (await post("status", { token, closed: true })).json()).toMatchObject({
+      status: "pending",
+    });
+    settle();
+    expect(await (await post("status", { token })).json()).toMatchObject({ status: "captured" });
+  });
   it("issues one stable receipt across callback, polling and duplicate signed events", async () => {
     const r = await create();
     settle();
@@ -430,15 +445,32 @@ describe("Donation API with provider fixtures and real SQLite transactions", () 
     expect(bad.headers.get("location")).toBe(origin + "/donate");
     expect(await (await post("status", { token })).json()).toMatchObject({ status: "created" });
 
-    // Valid signed POST callback settles order and returns 303 to safe relative route.
+    const pending = await sendCallback(
+      "POST",
+      "?next=/donation-confirmation",
+      new URLSearchParams(proof).toString(),
+    );
+    expect(pending.headers.get("location")).toBe(origin + "/donate");
+
+    const failedFields = new URLSearchParams({
+      "error[metadata]": JSON.stringify({ order_id: baseOrder.id }),
+    }).toString();
+    const unverifiedFailure = await sendCallback("POST", "?next=/contact", failedFields);
+    expect(unverifiedFailure.headers.get("location")).toBe(origin + "/donate");
+    payments = [{ ...payment, status: "failed", captured: false }];
+    order.status = "attempted";
+    const failed = await sendCallback("POST", "", failedFields);
+    expect(failed.headers.get("location")).toBe(origin + "/contact");
+
+    // A signed callback can only send the donor to confirmation after capture.
     settle();
     const ok = await sendCallback("POST", "?next=/about", new URLSearchParams(proof).toString());
     expect(ok.status).toBe(303);
-    expect(ok.headers.get("location")).toBe(origin + "/about");
+    expect(ok.headers.get("location")).toBe(origin + "/donation-confirmation");
     expect(await (await post("status", { token })).json()).toMatchObject({ status: "captured" });
 
     // Direct GET redirect stays safe.
-    const cancel = await sendCallback("GET", "?next=/donate");
+    const cancel = await sendCallback("GET", "?next=/donation-confirmation&status=captured");
     expect(cancel.status).toBe(303);
     expect(cancel.headers.get("location")).toBe(origin + "/donate");
   });
