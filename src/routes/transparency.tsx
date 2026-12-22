@@ -106,7 +106,7 @@ function TransparencyPage() {
                   </DonationButton>
                 </Button>
                 <Button asChild size="lg" variant="outline">
-                  <Link to="/contact-us">{t.docsCta}</Link>
+                  <Link to="/contact">{t.docsCta}</Link>
                 </Button>
               </div>
             </div>

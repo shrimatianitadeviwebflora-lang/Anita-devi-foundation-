@@ -15,7 +15,6 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AccountDetailsRouteImport } from './routes/account-details'
 import { Route as BlogRouteImport } from './routes/blog'
 import { Route as ContactRouteImport } from './routes/contact'
-import { Route as ContactUsRouteImport } from './routes/contact-us'
 import { Route as CowDonationRouteImport } from './routes/cow-donation'
 import { Route as DisclaimersRouteImport } from './routes/disclaimers'
 import { Route as DonateRouteImport } from './routes/donate'
@@ -62,11 +61,6 @@ const BlogRoute = BlogRouteImport.update({
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ContactUsRoute = ContactUsRouteImport.update({
-  id: '/contact-us',
-  path: '/contact-us',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CowDonationRoute = CowDonationRouteImport.update({
@@ -162,7 +156,6 @@ export interface FileRoutesByFullPath {
   '/account-details': typeof AccountDetailsRoute
   '/blog': typeof BlogRoute
   '/contact': typeof ContactRoute
-  '/contact-us': typeof ContactUsRoute
   '/cow-donation': typeof CowDonationRoute
   '/disclaimers': typeof DisclaimersRoute
   '/donate': typeof DonateRoute
@@ -188,7 +181,6 @@ export interface FileRoutesByTo {
   '/account-details': typeof AccountDetailsRoute
   '/blog': typeof BlogRoute
   '/contact': typeof ContactRoute
-  '/contact-us': typeof ContactUsRoute
   '/cow-donation': typeof CowDonationRoute
   '/disclaimers': typeof DisclaimersRoute
   '/donate': typeof DonateRoute
@@ -215,7 +207,6 @@ export interface FileRoutesById {
   '/account-details': typeof AccountDetailsRoute
   '/blog': typeof BlogRoute
   '/contact': typeof ContactRoute
-  '/contact-us': typeof ContactUsRoute
   '/cow-donation': typeof CowDonationRoute
   '/disclaimers': typeof DisclaimersRoute
   '/donate': typeof DonateRoute
@@ -243,7 +234,6 @@ export interface FileRouteTypes {
     | '/account-details'
     | '/blog'
     | '/contact'
-    | '/contact-us'
     | '/cow-donation'
     | '/disclaimers'
     | '/donate'
@@ -269,7 +259,6 @@ export interface FileRouteTypes {
     | '/account-details'
     | '/blog'
     | '/contact'
-    | '/contact-us'
     | '/cow-donation'
     | '/disclaimers'
     | '/donate'
@@ -295,7 +284,6 @@ export interface FileRouteTypes {
     | '/account-details'
     | '/blog'
     | '/contact'
-    | '/contact-us'
     | '/cow-donation'
     | '/disclaimers'
     | '/donate'
@@ -322,7 +310,6 @@ export interface RootRouteChildren {
   AccountDetailsRoute: typeof AccountDetailsRoute
   BlogRoute: typeof BlogRoute
   ContactRoute: typeof ContactRoute
-  ContactUsRoute: typeof ContactUsRoute
   CowDonationRoute: typeof CowDonationRoute
   DisclaimersRoute: typeof DisclaimersRoute
   DonateRoute: typeof DonateRoute
@@ -384,13 +371,6 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/contact-us': {
-      id: '/contact-us'
-      path: '/contact-us'
-      fullPath: '/contact-us'
-      preLoaderRoute: typeof ContactUsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cow-donation': {
@@ -522,7 +502,6 @@ const rootRouteChildren: RootRouteChildren = {
   AccountDetailsRoute: AccountDetailsRoute,
   BlogRoute: BlogRoute,
   ContactRoute: ContactRoute,
-  ContactUsRoute: ContactUsRoute,
   CowDonationRoute: CowDonationRoute,
   DisclaimersRoute: DisclaimersRoute,
   DonateRoute: DonateRoute,

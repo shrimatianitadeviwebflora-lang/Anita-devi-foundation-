@@ -64,7 +64,7 @@ export function LegalPage({ slug }: { slug: LegalSlug }) {
 
           <div className="mt-12 rounded-2xl border border-brand/25 card-emerald-frost p-6 text-sm text-brand-ink/85 shadow-[0_12px_28px_-14px_oklch(0.45_0.12_150/0.2)]">
             {t.legalPage.questionsPrefix}{" "}
-            <Link to="/contact-us" className="font-semibold text-brand-action underline">
+            <Link to="/contact" className="font-semibold text-brand-action underline">
               {t.legalPage.contactLink}
             </Link>{" "}
             {t.legalPage.orEmail}{" "}

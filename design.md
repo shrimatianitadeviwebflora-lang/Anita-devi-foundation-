@@ -109,7 +109,7 @@ Never `@import` remote Google Font URLs inside `src/styles.css` (Tailwind v4 / V
 - **Component Primitives**: Build with `shadcn/ui` (`new-york` style in `components.json`), Radix primitives, and `lucide-react` icons only (never mix icon libraries or use raw emojis as structural UI icons).
 - **Icon Semantics**: Decorative icons beside labels MUST carry `aria-hidden`; icon-only buttons MUST carry `aria-label`; `ArrowIcon` transitions via CSS transform without shifting button bounds.
 - **Touch Targets & Cursor**: Interactive controls must meet `min-h-10` / `min-h-11` (`44px` on mobile touch controls) with `>= 8px` (`gap-2`+) spacing and `cursor-pointer` on clickable controls.
-- **Form & Validation Excellence (`donate.tsx`, `contact-us.tsx`)**:
+- **Form & Validation Excellence (`donate.tsx`, `contact.tsx`)**:
   - Visible `<label htmlFor>` on every input (never placeholder-only).
   - Required markers (`*`), semantic input types (`type="email"`, `type="tel"`, `inputMode="numeric"`), and `autoComplete` attributes.
   - Forgiving trimming/casing (e.g., uppercase PAN auto-normalization, trimmed strings in Zod schemas).

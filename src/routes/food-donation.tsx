@@ -119,7 +119,7 @@ function FoodDonationPage() {
                 </DonationButton>
               </Button>
               <Button asChild size="lg" variant="outline">
-                <Link to="/contact-us">
+                <Link to="/contact">
                   {t.ctaSecondary} <ArrowIcon />
                 </Link>
               </Button>

@@ -21,7 +21,6 @@ const EXPECTED_PATHS = [
   "/account-details",
   "/gallery",
   "/transparency",
-  "/contact-us",
   "/contact",
   "/donate",
   "/privacy-policy-2",
@@ -37,6 +36,11 @@ describe("App routing & local assets", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
     const matches = router.matchRoutes(path);
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
+  });
+
+  it("does not register the retired contact URL", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    expect(router.matchRoutes("/contact-us").at(-1)?.routeId).toBe(rootRouteId);
   });
 
   it("resolves every site photo to a bundled local asset path", () => {

@@ -31,7 +31,7 @@ function GetInvolved() {
               {ui.deepShowcase.volunteerJourneysTitle}
             </h2>
             <Button asChild>
-              <Link to="/contact-us" search={{ volunteer: true }} hash="enquiry">
+              <Link to="/contact" search={{ volunteer: true }} hash="enquiry">
                 {isHindi ? "स्वयंसेवक बनें" : "Volunteer with us"}
               </Link>
             </Button>

@@ -45,7 +45,7 @@ const cardRoutes = [
   "/donation-confirmation",
   "/80g-certificate",
   "/transparency",
-  "/contact-us",
+  "/contact",
 ] as const;
 
 function DonorDashboardPage() {
@@ -60,7 +60,7 @@ function DonorDashboardPage() {
     eyebrow: card.eyebrow,
     title: card.title,
     body: card.body,
-    to: cardRoutes[idx] ?? "/contact-us",
+    to: cardRoutes[idx] ?? "/contact",
     ctaLabel: card.cta,
     tone: idx === 0 ? ("mint" as const) : idx === 3 ? ("brand" as const) : ("default" as const),
     span: idx === 0 || idx === 3 ? ("wide" as const) : ("narrow" as const),
@@ -90,7 +90,7 @@ function DonorDashboardPage() {
               </DonationButton>
             </Button>
             <Button asChild size="lg" variant="outline">
-              <Link to="/contact-us">
+              <Link to="/contact">
                 {t.ctaSecondary} <ArrowIcon />
               </Link>
             </Button>

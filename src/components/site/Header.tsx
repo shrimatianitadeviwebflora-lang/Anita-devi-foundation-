@@ -53,7 +53,7 @@ export function Header() {
     { to: "/gallery" as const, label: t.nav.gallery },
     { to: "/transparency" as const, label: t.nav.transparency },
     { to: "/get-involved" as const, label: t.sections.finalCta.secondary },
-    { to: "/contact-us" as const, label: t.nav.contact },
+    { to: "/contact" as const, label: t.nav.contact },
   ];
 
   useEffect(() => {

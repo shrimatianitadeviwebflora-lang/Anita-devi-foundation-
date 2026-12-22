@@ -12,7 +12,7 @@ This guide documents the complete folder structure, runtime entrypoints, TanStac
 | **App Framework & SSR** | TanStack Start (`1.168.61`), TanStack Router (`1.170.42`), Nitro (`3.0.260603-beta`) | `vite.config.ts`, `src/start.ts`, `src/server.ts`, `src/router.tsx` |
 | **UI & State** | React (`^19.2.0`), TanStack React Query (`^5.101.1`) | `src/routes/__root.tsx`, `src/router.tsx` |
 | **Styling & Components** | Tailwind CSS v4 (`@tailwindcss/vite ^4.3.5`), `tw-animate-css ^1.3.4`, `shadcn/ui` (`new-york`, `lucide-react ^0.575.0`) | `src/styles.css`, `components.json` |
-| **Forms & Validation** | Zod (`^4.6.7`), `react-hook-form ^7.71.2`, `@hookform/resolvers ^5.2.2` | `src/lib/donation-rules.ts`, `src/routes/donate.tsx`, `src/routes/contact-us.tsx` |
+| **Forms & Validation** | Zod (`^4.6.7`), `react-hook-form ^7.71.2`, `@hookform/resolvers ^5.2.2` | `src/lib/donation-rules.ts`, `src/routes/donate.tsx`, `src/routes/contact.tsx` |
 | **Build & Quality** | Vite (`8.1.7`), `@tanstack/react-start` (`1.168.61`), `nitro` (`3.0.260603-beta`), TypeScript (`^5.8.3`), Vitest (`^4.1.12`), ESLint (`^9.32.0`), Prettier (`^3.7.3`) | `vite.config.ts`, `tsconfig.json`, `vitest.config.ts`, `eslint.config.js`, `.prettierrc` |
 
 ### Strict TypeScript Flags (`tsconfig.json`)
@@ -83,7 +83,7 @@ anita-devi-foundation-main/
     │   ├── what-we-do.tsx            # `/what-we-do` — BentoGrid + anchored #food, #women, #cow, #nature sections + FinalCTA
     │   ├── gallery.tsx               # `/gallery` — Filterable masonry gallery, Radix Dialog lightbox, click-to-play YouTube documentary
     │   ├── transparency.tsx          # `/transparency` — TrustSection + Bank transfer table + UPI QR
-    │   ├── contact-us.tsx            # `/contact-us` — Contact cards + validated mailto inquiry form
+    │   ├── contact.tsx            # `/contact` — Contact cards + validated mailto inquiry form
     │   ├── donate.tsx                # `/donate` — Sticky cause/trust summary + 2-step donation & 80G + UPI/Bank/UTR receipt flow
     │   ├── privacy-policy-2.tsx      # `/privacy-policy-2` — LegalPage ("privacy-policy-2")
     │   ├── terms-and-conditions.tsx  # `/terms-and-conditions` — LegalPage ("terms-and-conditions")

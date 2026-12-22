@@ -118,7 +118,7 @@ export function FoundationDocuments() {
             </p>
           </div>
           <Button asChild variant="ink">
-            <Link to="/contact-us">
+            <Link to="/contact">
               {hi ? "संपर्क करें" : "Contact the foundation"}
               <ArrowUpRight aria-hidden />
             </Link>

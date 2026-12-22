@@ -53,7 +53,7 @@ Running `ui-ux-pro-max` (`search.py`) for `"non-profit NGO humanitarian charity 
   - `CowSection`: `--secondary` backdrop, circular portrait frame (`rounded-full`) with Hindi devotional eyebrow (`lang="hi"`).
 - **Photo Integrity**: `Img` uses `object-cover object-[center_22%]`, explicit `width`/`height` for zero CLS, `loading="lazy"` below the fold, and `<IllustrativeTag />` whenever `photo.illustrative === true`.
 
-### F. Donation & Contact Forms (`/donate`, `/contact-us`)
+### F. Donation & Contact Forms (`/donate`, `/contact`)
 Guided directly by `ui-ux-pro-max` (`ux-guidelines.csv` Form rules + `stacks/shadcn.csv`):
 - **Preserve Approved Donation Rules (`src/lib/donation-rules.ts`)**:
   - Presets `₹251`, `₹501` (default), `₹1,101`, `₹2,501`, `₹5,001`, `₹11,000`, `₹21,000`; custom amount `₹10`–`₹1,000,000`; 5 causes (`food`, `women`, `cow`, `nature`, `general`).

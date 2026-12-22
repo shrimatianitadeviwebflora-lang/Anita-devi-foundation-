@@ -695,7 +695,7 @@ export function CowSection() {
               </DonationButton>
             </Button>
             <Button asChild size="lg" variant="outline">
-              <Link to="/contact-us">{t.sections.cow.ctaSecondary}</Link>
+              <Link to="/contact">{t.sections.cow.ctaSecondary}</Link>
             </Button>
           </div>
           <p className="mt-6 text-sm font-medium text-brand-ink/75">{t.sections.cow.note}</p>
@@ -761,7 +761,7 @@ export function FoodSection() {
               </DonationButton>
             </Button>
             <Button asChild size="lg" variant="outline">
-              <Link to="/contact-us">{t.sections.food.ctaSecondary}</Link>
+              <Link to="/contact">{t.sections.food.ctaSecondary}</Link>
             </Button>
           </div>
         </div>
@@ -911,7 +911,7 @@ export function FaqSection() {
             intro={t.sections.faq.intro}
           />
           <Button asChild variant="outline" className="mt-8">
-            <Link to="/contact-us">
+            <Link to="/contact">
               {t.sections.faq.cta} <ArrowIcon />
             </Link>
           </Button>

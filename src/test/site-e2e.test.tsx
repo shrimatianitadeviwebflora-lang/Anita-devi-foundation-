@@ -36,8 +36,7 @@ import { Route as CategoryBlogRoute } from "@/routes/category/blog";
 import { Route as InvolvedRoute } from "@/routes/get-involved";
 import { Route as GalleryRoute } from "@/routes/gallery";
 import { Route as TransparencyRoute } from "@/routes/transparency";
-import { Route as ContactRoute } from "@/routes/contact-us";
-import { Route as ContactAliasRoute } from "@/routes/contact";
+import { Route as ContactRoute } from "@/routes/contact";
 import { Route as DonateRoute } from "@/routes/donate";
 import { Route as PrivacyRoute } from "@/routes/privacy-policy-2";
 import { Route as RefundRoute } from "@/routes/refund-cancellation";
@@ -169,12 +168,6 @@ function buildTestRouter(initialPath: string) {
     createRoute({
       getParentRoute: () => root,
       path: "/contact",
-      validateSearch: ContactAliasRoute.options.validateSearch!,
-      component: ContactAliasRoute.options.component!,
-    }),
-    createRoute({
-      getParentRoute: () => root,
-      path: "/contact-us",
       validateSearch: ContactRoute.options.validateSearch!,
       component: ContactRoute.options.component!,
     }),
@@ -1055,10 +1048,10 @@ describe("Website end-to-end flows", () => {
     );
   });
 
-  it("validates required phone with optional email and opens WhatsApp directly on /contact-us", async () => {
+  it("validates required phone with optional email and opens WhatsApp directly on /contact", async () => {
     const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
     try {
-      await renderAt("/contact-us");
+      await renderAt("/contact");
       expect(
         await screen.findByRole("heading", { name: /Let's get in touch/i }),
       ).toBeInTheDocument();
@@ -1172,7 +1165,7 @@ describe("Website end-to-end flows", () => {
     expect(await screen.findByText(/Support a woman\./i)).toBeInTheDocument();
   });
 
-  it("renders Hindi /donate, /gallery, /contact-us, /transparency and legal pages when Hindi is active", async () => {
+  it("renders Hindi /donate, /gallery, /contact, /transparency and legal pages when Hindi is active", async () => {
     document.cookie = "adf_locale=hi; path=/; max-age=3600";
     Element.prototype.scrollIntoView = vi.fn();
 
@@ -1217,7 +1210,7 @@ describe("Website end-to-end flows", () => {
     fireEvent.click(screen.getByRole("button", { name: "महिला सशक्तिकरण" }));
     expect(screen.getAllByRole("button", { name: /तस्वीर देखें:/i }).length).toBe(32);
 
-    await renderAt("/contact-us");
+    await renderAt("/contact");
     expect(await screen.findByRole("heading", { name: /आइए संपर्क करें।/i })).toBeInTheDocument();
 
     await renderAt("/transparency");
