@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="/favicon.png" />
+    <title>Tracking QA</title>
+  </head>
+  <body>
+    <h1>Isolated tracking QA</h1>
+    <p>
+      This development-only harness uses a mock Pixel. It never calls Razorpay or sends a real
+      conversion to Meta.
+    </p>
+    <p id="status" role="status">Running checks…</p>
+    <ol id="checks"></ol>
+    <h2>Local API responses</h2>
+    <pre id="network"></pre>
+    <script type="module">
+      import {
+        saveMetaConsent,
+        trackMetaPage,
+        trackMetaCheckout,
+        trackMetaDonate,
+        getMetaContext,
+        metaConsentKey,
+      } from "/src/components/donation/meta-pixel.ts";
+      if (!["localhost", "127.0.0.1"].includes(location.hostname)) throw Error("Local QA only");
+      const saved = new Map(
+        [metaConsentKey, "adf.meta.consent-id.v1", "adf.meta.revoke.v1"].map((key) => [
+          key,
+          localStorage.getItem(key),
+        ]),
+      );
+      const calls = [],
+        requests = [],
+        pending = [],
+        results = [];
+      const nativeFetch = window.fetch.bind(window);
+      const originalUrl = location.href;
+      const mockId = "donate:pay_browserFixture";
+      const marker = "adf.meta.event.v2." + mockId;
+      const checkoutMarker = "adf.meta.event.v2.checkout:browserFixture";
+      const priorMarkers = new Map(
+        [marker, checkoutMarker].map((key) => [key, localStorage.getItem(key)]),
+      );
+      localStorage.removeItem(marker);
+      localStorage.removeItem(checkoutMarker);
+      for (const key of saved.keys()) localStorage.removeItem(key);
+      delete window.__adfMeta;
+      delete window.__adfMetaPagePath;
+      window.fbq = (...args) => calls.push(args);
+      window.fetch = (input, init) => {
+        const url = new URL(input, location.origin);
+        if (url.origin !== location.origin || !url.pathname.startsWith("/api/meta/"))
+          throw Error("Unexpected network destination");
+        const data = JSON.parse(init.body);
+        const task = nativeFetch(input, init).then(async (response) => {
+          const body = await response.clone().json();
+          requests.push({ path: url.pathname, data, status: response.status, body });
+          return response;
+        });
+        pending.push(task);
+        return task;
+      };
+      const events = (name) => calls.filter((c) => c[2] === name);
+      function check(label, condition) {
+        results.push({ label, passed: !!condition });
+        const item = document.createElement("li");
+        item.textContent = (condition ? "PASS — " : "FAIL — ") + label;
+        document.querySelector("#checks").append(item);
+      }
+      try {
+        history.replaceState(null, "", "/");
+        saveMetaConsent("denied");
+        trackMetaPage("/");
+        check("Declined consent sends no browser events", calls.length === 0);
+        saveMetaConsent("granted");
+        trackMetaPage("/");
+        trackMetaPage("/");
+        check("Initial PageView is sent once", events("PageView").length === 1);
+        history.replaceState(null, "", "/food-donation?utm_source=qa");
+        trackMetaPage("/food-donation");
+        trackMetaPage("/food-donation");
+        check(
+          "Route changes send one PageView and one ViewContent",
+          events("PageView").length === 2 && events("ViewContent").length === 1,
+        );
+        const first = events("PageView")[0][4].eventID;
+        history.replaceState(null, "", "/about");
+        trackMetaPage("/about");
+        history.replaceState(null, "", "/food-donation");
+        trackMetaPage("/food-donation");
+        check(
+          "Returning to a page generates a distinct action ID",
+          events("PageView").at(-1)[4].eventID !== first,
+        );
+        const fixture = {
+          status: "created",
+          reference: "ADF-browserFixture",
+          amount: 50100,
+          cause: "food",
+          meta: {
+            eventName: "InitiateCheckout",
+            eventId: "checkout:browserFixture",
+            value: 501,
+            eventTime: Math.floor(Date.now() / 1000),
+            test: false,
+          },
+        };
+        trackMetaCheckout(fixture);
+        trackMetaCheckout(fixture);
+        check("Checkout browser metadata deduplicates", events("InitiateCheckout").length === 1);
+        trackMetaDonate({ ...fixture, status: "failed" });
+        trackMetaDonate({ ...fixture, status: "cancelled" });
+        check("Failed and cancelled fixtures emit no Donate", events("Donate").length === 0);
+        const paid = {
+          ...fixture,
+          status: "captured",
+          meta: { ...fixture.meta, eventName: "Donate", eventId: mockId },
+          receipt: {
+            number: fixture.reference,
+            paymentId: "pay_browserFixture",
+            name: "Fixture",
+            date: new Date().toISOString(),
+            test: false,
+            taxRequested: false,
+          },
+        };
+        trackMetaDonate(paid);
+        trackMetaDonate(paid);
+        if (navigator.locks) await navigator.locks.request(mockId, () => {});
+        check(
+          "Verified result fixture deduplicates with correct rupees and INR",
+          events("Donate").length === 1 &&
+            events("Donate")[0][3].value === 501 &&
+            events("Donate")[0][3].currency === "INR" &&
+            events("Donate")[0][4].eventID === mockId,
+        );
+        check(
+          "Every browser event has an ID and uses the existing dataset",
+          calls
+            .filter((c) => c[0] === "trackSingle")
+            .every((c) => c[1] === "2202790307779055" && c[4].eventID),
+        );
+        saveMetaConsent("denied");
+        trackMetaDonate({ ...paid, reference: "other" });
+        check(
+          "Withdrawal removes matching context and stops tracking",
+          !getMetaContext() && events("Donate").length === 1,
+        );
+        await Promise.allSettled(pending);
+        check(
+          "Local API requests return 200 and page IDs match browser IDs",
+          requests.length > 0 &&
+            requests.every((r) => r.status === 200) &&
+            requests
+              .filter((r) => r.path.endsWith("events"))
+              .every((r) =>
+                calls.some((c) => c[2] === r.data.eventName && c[4]?.eventID === r.data.eventId),
+              ),
+        );
+        check(
+          "No real Meta loader or Razorpay checkout is installed",
+          !document.querySelector('script[src*="facebook"],script[src*="razorpay"]'),
+        );
+        document.querySelector("#network").textContent = requests
+          .map((r) => `${r.path}: HTTP ${r.status}, ${JSON.stringify(r.body)}`)
+          .join("\n");
+      } catch (error) {
+        console.error(error);
+        check("Harness completed without an exception", false);
+      } finally {
+        window.fetch = nativeFetch;
+        for (const [key, value] of [...saved, ...priorMarkers]) {
+          if (value === null) localStorage.removeItem(key);
+          else localStorage.setItem(key, value);
+        }
+        history.replaceState(null, "", originalUrl);
+        const passed = results.filter((r) => r.passed).length;
+        document.querySelector("#status").textContent = `${passed}/${results.length} checks passed`;
+        document.title = `Tracking QA — ${passed}/${results.length} passed`;
+      }
+    </script>
+  </body>
+</html>

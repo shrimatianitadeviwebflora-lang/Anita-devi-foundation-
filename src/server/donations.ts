@@ -5,6 +5,18 @@ import type { DonationRequest, PaymentResult, PaymentStatus } from "../lib/payme
 import { donationEmailKinds, sendDonationEmail, type DonationEmailConfig } from "./donation-email";
 import { initialize, remoteStore } from "./donation-store";
 import { sqliteLedger, type RecordRow, type Ledger } from "./ledger";
+import { sqliteMetaStore, supabaseMetaStore, type MetaStore } from "./meta-store";
+import {
+  flushMeta,
+  makeMetaContext,
+  metaEnabled,
+  pageMetaSchema,
+  paymentMetaEvent,
+  queueMeta,
+  type MetaConfig,
+  type MetaContext,
+} from "./meta";
+import type { MetaBrowserEvent } from "../lib/meta";
 
 type Config = {
   ledger: Ledger;
@@ -15,6 +27,8 @@ type Config = {
   origin: string;
   mode: "live" | "test";
   email?: DonationEmailConfig;
+  meta?: { store: MetaStore; config: MetaConfig };
+  defer?: (task: Promise<unknown>) => void;
 };
 const orderId = z.string().regex(/^order_[a-zA-Z0-9]{5,64}$/);
 const paymentId = z.string().regex(/^pay_[a-zA-Z0-9]{5,64}$/);
@@ -22,6 +36,7 @@ const tokenBody = z.object({ token: z.string().uuid() });
 const createBody = tokenBody
   .extend({
     donor: donationInputSchema.safeExtend({ dedication: z.string().trim().max(180) }).strict(),
+    meta: z.unknown().optional(),
   })
   .strict();
 const verifyBody = tokenBody
@@ -125,11 +140,48 @@ async function lookup(c: Config, field: "token_hash" | "order_id" | "reference",
   return c.ledger.lookup(field, value, c.mode);
 }
 async function result(c: Config, row: RecordRow): Promise<PaymentResult> {
+  let tracking: MetaBrowserEvent | undefined;
+  if (c.meta) {
+    try {
+      const raw = await c.meta.store.context(row.reference);
+      if (raw) {
+        const context = JSON.parse(raw) as MetaContext;
+        tracking =
+          row.status === "captured" && row.payment_id && row.verified
+            ? paymentMetaEvent(
+                row.payment_id,
+                Number(row.amount),
+                Number(row.verified),
+                context.test,
+              )
+            : row.order_id
+              ? {
+                  eventName: "InitiateCheckout",
+                  eventId: "checkout:" + row.reference,
+                  eventTime: Math.floor(Number(row.created) / 1000),
+                  value: Number(row.amount) / 100,
+                  test: context.test,
+                }
+              : undefined;
+        if (tracking && metaEnabled(c.meta.config, tracking.test)) {
+          await queueMeta(c.meta.store, context, tracking);
+          const delivery = flushMeta(c.meta.store, c.meta.config).catch(() => {
+            console.warn("Meta delivery pending");
+          });
+          if (c.defer) c.defer(delivery);
+          else await delivery;
+        }
+      }
+    } catch {
+      console.warn("Donation tracking pending");
+    }
+  }
   const base = {
     reference: row.reference,
     amount: Number(row.amount),
     cause: row.cause,
     status: row.status,
+    ...(tracking ? { meta: tracking } : {}),
   };
   if (row.status === "captured" && row.payment_id && row.verified) {
     const donor = await readDonor(c, row);
@@ -163,7 +215,12 @@ async function bind(c: Config, row: RecordRow, order: Order) {
   check(bound?.order_id === order.id);
   return bound;
 }
-async function reserve(c: Config, tokenHash: string, donor: DonationRequest) {
+async function reserve(
+  c: Config,
+  tokenHash: string,
+  donor: DonationRequest,
+  context?: MetaContext,
+) {
   if (!donor.wants80g) {
     delete donor.pan;
     delete donor.address;
@@ -192,6 +249,14 @@ async function reserve(c: Config, tokenHash: string, donor: DonationRequest) {
     return reconcile(c, existing);
   }
   const row = inserted;
+  if (c.meta && context) {
+    try {
+      if (await c.meta.store.consent(context.consentId))
+        await c.meta.store.saveContext(ref, context.consentId, JSON.stringify(context));
+    } catch {
+      console.warn("Donation tracking context unavailable");
+    }
+  }
   const order = orderSchema.parse(
     await api(c, "orders", {
       amount: donor.amount * 100,
@@ -247,6 +312,7 @@ async function reconcile(
   expectedPayment?: string,
   closed = false,
   notify = true,
+  capturedAt?: number,
 ): Promise<PaymentResult> {
   if (row.status === "captured") {
     check(!expectedPayment || row.payment_id === expectedPayment);
@@ -304,7 +370,7 @@ async function reconcile(
     row,
     status,
     paid ? captured!.id : null,
-    paid ? Date.now() : null,
+    paid ? (capturedAt ?? Date.now()) : null,
   );
   const latest = updated ?? (await lookup(c, "reference", row.reference));
   check(latest);
@@ -343,12 +409,23 @@ async function webhook(c: Config, request: Request, bytes: Uint8Array<ArrayBuffe
         order.receipt === row.reference,
     );
   if (entity) check(entity.amount === Number(row.amount) && entity.currency === "INR");
+  // Use the authenticated capture/order-paid notification time when provided.
+  // Payment created_at can precede capture and must not be substituted for it.
+  const occurred = Number(body.created_at) * 1000;
+  const capturedAt =
+    body.event !== "payment.failed" &&
+    Number.isSafeInteger(occurred) &&
+    occurred >= Number(row.created) - 5000 &&
+    occurred <= Date.now() + 60_000
+      ? occurred
+      : undefined;
   const state = await reconcile(
     c,
     row,
     body.event === "payment.captured" ? paymentId.parse(entity?.id) : undefined,
     false,
     false,
+    capturedAt,
   );
   if (body.event !== "payment.failed") {
     const receipt = state.receipt;
@@ -453,6 +530,7 @@ async function hostedCallback(c: Config, request: Request, ip: string) {
 }
 export async function handlePayment(request: Request, c: Config) {
   try {
+    if (new URL(request.url).pathname.startsWith("/api/meta/")) return await handleMeta(request, c);
     const path = new URL(request.url).pathname.slice("/api/donations/".length);
     const ip =
       request.headers.get("cf-connecting-ip") ??
@@ -482,8 +560,23 @@ export async function handlePayment(request: Request, c: Config) {
     const body = JSON.parse(new TextDecoder().decode(await readBody(request, 8192)));
     const tokenHash = await hash(tokenBody.parse(body).token);
     if (path === "create") {
-      const { donor } = createBody.parse(body);
-      return json(await reserve(c, tokenHash, donor));
+      const { donor, meta } = createBody.parse(body);
+      let context: MetaContext | undefined;
+      if (meta && c.meta) {
+        try {
+          context = await makeMetaContext(
+            meta,
+            request,
+            c.origin,
+            c.mode === "test",
+            donor,
+            c.meta.config.trustedProxy,
+          );
+        } catch {
+          /* Invalid optional analytics cannot block a donation. */
+        }
+      }
+      return json(await reserve(c, tokenHash, donor, context));
     }
     const row = await lookup(c, "token_hash", tokenHash);
     check(row, "unknown", 404);
@@ -548,8 +641,78 @@ export function resolveAllowedOrigins(vars: Record<string, string | undefined>):
   return allowed;
 }
 
-let store: Promise<{ ledger: Ledger; key: string }> | undefined;
-export async function donationApi(request: Request, env: unknown) {
+async function handleMeta(request: Request, c: Config) {
+  check(request.method === "POST", "method", 405);
+  check(c.meta, "tracking_unavailable", 503);
+  const { store, config } = c.meta;
+  const path = new URL(request.url).pathname;
+  if (path === "/api/meta/retry") {
+    check(
+      config.retrySecret && request.headers.get("authorization") === "Bearer " + config.retrySecret,
+      "authorization",
+      401,
+    );
+    check(!!config.token, "tracking_unavailable", 503);
+    await store.prune(Date.now() - 7 * 86400_000);
+    for (const row of await store.captures()) {
+      const raw = await store.context(row.reference);
+      if (!raw) continue;
+      const context = JSON.parse(raw) as MetaContext;
+      if (metaEnabled(config, context.test))
+        await queueMeta(
+          store,
+          context,
+          paymentMetaEvent(row.payment_id, Number(row.amount), Number(row.verified), context.test),
+        );
+    }
+    return json(await flushMeta(store, config));
+  }
+  check(
+    request.headers.get("origin") === c.origin &&
+      request.headers.get("sec-fetch-site") !== "cross-site",
+    "origin",
+    403,
+  );
+  check(
+    request.headers.get("content-type")?.split(";")[0]?.trim() === "application/json",
+    "format",
+    415,
+  );
+  const ip =
+    request.headers.get("cf-connecting-ip") ??
+    request.headers.get("x-vercel-forwarded-for") ??
+    "local";
+  await rateLimit(c, ip + ":meta", 90);
+  const body = JSON.parse(new TextDecoder().decode(await readBody(request, 2048)));
+  if (path === "/api/meta/consent") {
+    const { consentId } = z.object({ consentId: z.string().uuid() }).strict().parse(body);
+    await store.revoke(consentId);
+    return json({ revoked: true });
+  }
+  check(path === "/api/meta/events", "route", 404);
+  const parsed = pageMetaSchema.parse(body);
+  const { eventName, eventId, eventTime, ...input } = parsed;
+  const context = await makeMetaContext(
+    input,
+    request,
+    c.origin,
+    c.mode === "test",
+    undefined,
+    config.trustedProxy,
+  );
+  if (!metaEnabled(config, context.test)) return json({ queued: false, reason: "disabled" });
+  if (!(await store.consent(context.consentId))) return json({ queued: false, reason: "consent" });
+  await queueMeta(store, context, { eventName, eventId, eventTime, test: context.test });
+  await flushMeta(store, config);
+  return json({ queued: true });
+}
+
+let store: Promise<{ ledger: Ledger; key: string; meta: MetaStore }> | undefined;
+export async function donationApi(
+  request: Request,
+  env: unknown,
+  defer?: (task: Promise<unknown>) => void,
+) {
   // Diagnostics are restricted to category names in the function log.
   let stage = "credentials";
   try {
@@ -593,7 +756,11 @@ export async function donationApi(request: Request, env: unknown) {
       if (serviceKey) {
         if (!supabaseUrl || !dataKey || !/^[a-f0-9]{64}$/i.test(dataKey)) throw Error();
         const { supabaseLedger } = await import("./supabase-ledger");
-        return { ledger: supabaseLedger(supabaseUrl, serviceKey), key: dataKey };
+        return {
+          ledger: supabaseLedger(supabaseUrl, serviceKey),
+          key: dataKey,
+          meta: supabaseMetaStore(supabaseUrl, serviceKey),
+        };
       }
       let db;
       if (url && token && dataKey) db = { sql: remoteStore(url, token), key: dataKey };
@@ -601,7 +768,7 @@ export async function donationApi(request: Request, env: unknown) {
       else throw Error();
       if (!/^[a-f0-9]{64}$/i.test(db.key)) throw Error();
       await initialize(db.sql);
-      return { ledger: sqliteLedger(db.sql), key: db.key };
+      return { ledger: sqliteLedger(db.sql), key: db.key, meta: await sqliteMetaStore(db.sql) };
     })().catch((error) => {
       store = undefined;
       throw error;
@@ -622,6 +789,20 @@ export async function donationApi(request: Request, env: unknown) {
       mode,
       origin: target.origin,
       dataKey: db.key,
+      ...(defer ? { defer } : {}),
+      meta: {
+        store: db.meta,
+        config: {
+          token: vars["META_CAPI_ACCESS_TOKEN"]?.trim() ?? "",
+          testCode: vars["META_CAPI_TEST_EVENT_CODE"]?.trim() || undefined,
+          retrySecret: vars["META_CAPI_RETRY_SECRET"]?.trim() || undefined,
+          trustedProxy:
+            vars["META_CAPI_TRUSTED_PROXY"] === "cloudflare" ||
+            vars["META_CAPI_TRUSTED_PROXY"] === "vercel"
+              ? vars["META_CAPI_TRUSTED_PROXY"]
+              : undefined,
+        },
+      },
       ...(email.apiKey ? { email } : {}),
     });
   } catch {

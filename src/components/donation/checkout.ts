@@ -1,4 +1,5 @@
 import type { DonationRequest, PaymentProof, PaymentResult } from "@/lib/payment";
+import { getMetaContext } from "./meta-pixel";
 
 export type Session = { token: string; donor?: DonationRequest };
 export const sessionKey = "adf.donation.active.v1";
@@ -103,7 +104,11 @@ export async function paymentRequest(
       headers: { "Content-Type": "application/json" },
       cache: "no-store",
       redirect: "error",
-      body: JSON.stringify({ ...fields, token }),
+      body: JSON.stringify({
+        ...fields,
+        token,
+        ...(action === "create" ? { meta: getMetaContext() } : {}),
+      }),
       signal: controller.signal,
     });
     const data = await response.json();

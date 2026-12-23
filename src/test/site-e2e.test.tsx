@@ -788,7 +788,13 @@ describe("Website end-to-end flows", () => {
     expect(sessionStorage.getItem(sessionKey)).toBeNull();
     act(() => options[0]!.handler(proof));
     expect(donateCalls()).toEqual([
-      ["trackSingle", META_PIXEL_ID, "Donate", { value: 501, currency: "INR" }],
+      [
+        "trackSingle",
+        META_PIXEL_ID,
+        "Donate",
+        { value: 501, currency: "INR" },
+        { eventID: "donate:pay_fixture123" },
+      ],
     ]);
 
     await renderAt("/donation-confirmation");

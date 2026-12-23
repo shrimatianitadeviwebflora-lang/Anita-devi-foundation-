@@ -43,7 +43,7 @@ export const legalPages: Record<LegalSlug, { title: string; blocks: LegalBlock[]
       },
       {
         t: "p",
-        v: "If you allow ad measurement, Meta Pixel receives page visits and verified donation events with the amount and currency when available. Meta Pixel may use cookies and receive browser and page information. You can change your choice at any time under Ad measurement settings in the footer.",
+        v: "If you allow ad measurement, Meta Pixel and our server share page visits, checkout starts and verified donation events, including amount and currency, with Meta. With that permission we also send SHA-256 hashes of the email and Indian mobile number provided for your donation receipt to help match events. Hashes can still be matched to Meta accounts; they are not anonymous data. Matching may include existing Meta browser and click cookies, browser information and the real visitor IP from a configured trusted hosting platform. We do not send PAN, postal address, dedication, donation-purpose fields or sensitive payment details. You can withdraw permission under Ad measurement settings in the footer. Withdrawal stops future sharing and cancels pending server events when the request reaches our server; it cannot recall events already sent to Meta.",
       },
       {
         t: "h",
@@ -222,6 +222,10 @@ export const legalPagesHi: Record<LegalSlug, { title: string; blocks: LegalBlock
         v: "shrimatianitadevifoundation.org लॉग फ़ाइलों के उपयोग की मानक प्रक्रिया का पालन करता है। ये फ़ाइलें वेबसाइट पर आने वाले आगंतुकों का रिकॉर्ड दर्ज करती हैं। सभी होस्टिंग कंपनियाँ होस्टिंग सेवाओं के विश्लेषण के अंतर्गत यह कार्य करती हैं। लॉग फ़ाइलों द्वारा एकत्र की जाने वाली जानकारी में इंटरनेट प्रोटोकॉल (IP) पते, ब्राउज़र का प्रकार, इंटरनेट सेवा प्रदाता (ISP), दिनांक और समय, रेफ़रिंग/एग्ज़िट पेज तथा क्लिक की संख्या शामिल हो सकती है। यह किसी भी व्यक्तिगत रूप से पहचान योग्य जानकारी से जुड़ी नहीं होती है। इस जानकारी का उद्देश्य रुझानों का विश्लेषण करना, साइट का संचालन करना, वेबसाइट पर उपयोगकर्ताओं की गतिविधि को समझना और जनसांख्यिकीय जानकारी एकत्र करना है।",
       },
       { t: "h", v: "ऑनलाइन दान" },
+      {
+        t: "p",
+        v: "आपकी अनुमति से, Meta Pixel और हमारा सर्वर पेज विज़िट, चेकआउट और पुष्टि किए गए दान की राशि व मुद्रा Meta से साझा करते हैं। दान मिलान के लिए रसीद में दिए ईमेल और भारतीय मोबाइल नंबर के SHA-256 हैश, मौजूदा Meta कुकी, ब्राउज़र जानकारी और विश्वसनीय होस्टिंग से प्राप्त वास्तविक IP साझा हो सकती है। हैश का Meta खातों से मिलान हो सकता है; यह गुमनाम डेटा नहीं है। PAN, डाक पता, समर्पण, दान का उद्देश्य या संवेदनशील भुगतान विवरण नहीं भेजे जाते। फ़ुटर में विज्ञापन मापन सेटिंग्स से अनुमति वापस लें। अनुरोध सर्वर तक पहुँचने पर आगे का साझाकरण और लंबित इवेंट रुकते हैं; पहले भेजे इवेंट वापस नहीं लिए जा सकते।",
+      },
       {
         t: "p",
         v: "ऑनलाइन दान के लिए हम Razorpay के साथ आपका नाम, ईमेल, मोबाइल नंबर, राशि और ऑर्डर संदर्भ साझा करते हैं। हम दान का विवरण और अनुरोध करने पर कर रसीद की जानकारी रखते हैं। आपके ब्राउज़र टैब में एक संदर्भ सहेजा जाता है ताकि UPI ऐप से लौटने पर भुगतान की स्थिति जाँची जा सके। आप सीधे बैंक ट्रांसफर भी कर सकते हैं।",

@@ -74,9 +74,10 @@ export default {
         const { documentPreview } = await import("./server/document-previews");
         return documentPreview(request, env);
       }
-      if (pathname.startsWith("/api/donations/")) {
+      if (pathname.startsWith("/api/donations/") || pathname.startsWith("/api/meta/")) {
         const { donationApi } = await import("./server/donations");
-        return donationApi(request, env);
+        const execution = ctx as { waitUntil?: (task: Promise<unknown>) => void } | undefined;
+        return donationApi(request, env, execution?.waitUntil?.bind(execution));
       }
       const handler = await getServerEntry();
       // Keep public pages cacheable and skip session work for anonymous donors.

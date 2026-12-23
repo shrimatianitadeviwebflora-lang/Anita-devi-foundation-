@@ -9,6 +9,7 @@ import { formatINR } from "@/lib/donation-rules";
 import { useI18n } from "@/lib/i18n";
 import { isCapturedDonation, type PaymentProof, type PaymentResult } from "@/lib/payment";
 import { loadCheckout, paymentRequest, sessionKey, type Session } from "./checkout";
+import { trackMetaCheckout } from "./meta-pixel";
 
 type Phase =
   | "missing"
@@ -164,6 +165,7 @@ export function PaymentStep({
         }
         if (donor && (donor.amount * 100 !== r.amount || donor.cause !== r.cause))
           throw Error("mismatch");
+        trackMetaCheckout(r);
         if (!Razorpay) {
           setPhase("unavailable");
           return;

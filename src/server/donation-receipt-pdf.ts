@@ -48,7 +48,10 @@ function drawMixedText(
     if (last?.font === font) last.value += printable;
     else runs.push({ font, value: printable });
   }
-  const width = runs.reduce((total, run) => total + run.font.widthOfTextAtSize(run.value, maxSize), 0);
+  const width = runs.reduce(
+    (total, run) => total + run.font.widthOfTextAtSize(run.value, maxSize),
+    0,
+  );
   const size = width > maxWidth ? (maxSize * maxWidth) / width : maxSize;
   let cursor = x;
   for (const run of runs) {
@@ -366,14 +369,7 @@ export async function donationReceiptPdf({
     regular,
     muted,
   );
-  text(
-    "This is a system-generated receipt.",
-    margin,
-    42,
-    7.5,
-    italic,
-    muted,
-  );
+  text("This is a system-generated receipt.", margin, 42, 7.5, italic, muted);
 
   return pdf.saveAsBase64();
 }

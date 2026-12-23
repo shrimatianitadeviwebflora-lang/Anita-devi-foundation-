@@ -41,8 +41,8 @@ export function MetaPixelConsent() {
         >
           <p>
             {isHindi
-              ? "आपकी अनुमति से, हम Meta Pixel की मदद से पेज विज़िट और पुष्टि किए गए दान की राशि मापते हैं। आप यह विकल्प फ़ुटर से बदल सकते हैं।"
-              : "With your permission, Meta Pixel measures page visits and verified donation amounts. You can change your choice in the footer."}
+              ? "आपकी अनुमति से, हम Meta Pixel और सर्वर के माध्यम से पेज विज़िट, चेकआउट और पुष्टि किए गए दान की राशि Meta से साझा करते हैं। दान मिलान के लिए ईमेल और मोबाइल नंबर के हैश तथा ब्राउज़र/IP जानकारी भी साझा होती है। आप फ़ुटर से अनुमति वापस ले सकते हैं।"
+              : "With your permission, Meta Pixel and our server share page visits, checkout starts and verified donation amounts with Meta. Hashed email and mobile numbers, plus browser/IP information, help match donations. You can withdraw permission in the footer."}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => choose("denied")}>

@@ -12,6 +12,7 @@ export default defineConfig(({ command, mode }) => {
     for (const [name, value] of Object.entries(
       loadEnv(mode, process.cwd(), [
         "RAZORPAY_",
+        "META_CAPI_",
         "DONATION_",
         "NEXT_PUBLIC_SUPABASE_",
         "SUPABASE_SERVICE_ROLE_KEY",

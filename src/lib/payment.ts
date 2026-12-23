@@ -1,4 +1,5 @@
 import type { DonationInput } from "./donation-rules";
+import type { MetaBrowserEvent } from "./meta";
 export type PaymentStatus =
   "created" | "pending" | "authorized" | "captured" | "failed" | "cancelled" | "expired";
 export type DonationRequest = DonationInput & { dedication: string };
@@ -15,6 +16,7 @@ export type PaymentResult = {
   timedOut?: boolean;
   orderId?: string;
   key?: string;
+  meta?: MetaBrowserEvent;
   receipt?: {
     number: string;
     name: string;

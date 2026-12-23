@@ -1,4 +1,5 @@
 import { DonationProvider } from "@/components/donation/DonationProvider";
+import { MetaTracking } from "@/components/site/MetaTracking";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import {
@@ -158,18 +159,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { rel: "icon", type: "image/png", href: "/favicon.png" },
         ...(isHindi
           ? [
-            { rel: "preconnect", href: "https://fonts.googleapis.com" },
-            {
-              rel: "preconnect",
-              href: "https://fonts.gstatic.com",
-              crossOrigin: "anonymous" as const,
-            },
-            {
-              rel: "stylesheet",
-              href: GOOGLE_HI_FONTS_URL,
-              "data-hi-fonts": "true",
-            },
-          ]
+              { rel: "preconnect", href: "https://fonts.googleapis.com" },
+              {
+                rel: "preconnect",
+                href: "https://fonts.gstatic.com",
+                crossOrigin: "anonymous" as const,
+              },
+              {
+                rel: "stylesheet",
+                href: GOOGLE_HI_FONTS_URL,
+                "data-hi-fonts": "true",
+              },
+            ]
           : []),
       ],
     };
@@ -205,6 +206,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <DonationProvider>
+        <MetaTracking />
         <Header />
         <RevealObserver />
         <main>
