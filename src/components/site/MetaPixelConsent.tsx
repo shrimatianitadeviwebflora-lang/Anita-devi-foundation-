@@ -1,23 +1,16 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
-import {
-  getMetaConsent,
-  metaConsentKey,
-  saveMetaConsent,
-  syncMetaPixel,
-} from "@/components/donation/meta-pixel";
+import { metaConsentKey, saveMetaConsent, syncMetaPixel } from "@/components/donation/meta-pixel";
 
 export function MetaPixelConsent() {
   const { isHindi } = useI18n();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    setOpen(!getMetaConsent());
     syncMetaPixel();
     function update(event: StorageEvent) {
       if (event.key !== metaConsentKey && event.key !== null) return;
-      setOpen(!getMetaConsent());
       syncMetaPixel();
     }
     window.addEventListener("storage", update);

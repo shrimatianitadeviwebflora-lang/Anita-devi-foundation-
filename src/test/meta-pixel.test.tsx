@@ -37,7 +37,7 @@ describe("Meta Donate pixel tracking", () => {
     delete window._fbq;
   });
 
-  it("only loads the Pixel after opt-in and never repeats init or PageView on consent changes", async () => {
+  it("opens settings on request and only loads the Pixel after opt-in", async () => {
     const { MetaPixelConsent } = await import("@/components/site/MetaPixelConsent");
     const { I18nProvider: Provider } = await import("@/lib/i18n");
     render(
@@ -49,6 +49,8 @@ describe("Meta Donate pixel tracking", () => {
     pixel.trackMetaDonate(result);
     expect(window.fbq).toBeUndefined();
     expect(document.querySelector('script[src*="connect.facebook.net"]')).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Ad measurement" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ad measurement settings" }));
     fireEvent.click(screen.getByRole("button", { name: "Decline" }));
     expect(window.fbq).toBeUndefined();
     fireEvent.click(screen.getByRole("button", { name: "Ad measurement settings" }));
