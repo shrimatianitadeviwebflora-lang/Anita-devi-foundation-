@@ -8,7 +8,7 @@ import {
   type MetaContextInput,
 } from "@/lib/meta";
 export { META_PIXEL_ID } from "@/lib/meta";
-// Re-consent is required because v2 also covers server-side contact matching.
+// Retain existing choices: a previous decline must never become an automatic opt-in.
 export const metaConsentKey = "adf.meta.consent.v2";
 const consentIdKey = "adf.meta.consent-id.v1";
 const revokeKey = "adf.meta.revoke.v1";
@@ -41,10 +41,20 @@ export function getMetaConsent() {
   try {
     const saved = localStorage.getItem(metaConsentKey);
     if (saved === "granted" || saved === "denied") return saved;
+    if (localStorage.getItem("adf.meta.consent.v1") === "denied") return "denied";
   } catch {
-    /* Consent can still apply for this page. */
+    // Do not override an unreadable saved opt-out. An explicit in-memory
+    // choice can still apply to this page if the visitor uses the controls.
+    return "denied";
   }
   return undefined;
+}
+export function isMetaTrackingEnabled(pathname?: string) {
+  return (
+    typeof window !== "undefined" &&
+    metaPagePaths.has(pathname ?? location.pathname) &&
+    getMetaConsent() !== "denied"
+  );
 }
 async function post(path: string, body: unknown) {
   return fetch("/api/meta/" + path, {
@@ -72,7 +82,9 @@ function flushRevocation() {
   }
 }
 export function saveMetaConsent(choice: Consent) {
+  const wasEnabled = isMetaTrackingEnabled();
   if (choice === "denied") {
+    delete window.__adfMetaPagePath;
     let consentId = memoryId;
     try {
       consentId ??= localStorage.getItem(consentIdKey) ?? undefined;
@@ -110,6 +122,7 @@ export function saveMetaConsent(choice: Consent) {
   } catch {
     inMemoryConsent = choice;
   }
+  if (choice === "granted" && !wasEnabled) delete window.__adfMetaPagePath;
   syncMetaPixel();
   if (choice === "granted") trackMetaPage(location.pathname);
 }
@@ -159,12 +172,12 @@ function pixelUrlAllowed(raw: string) {
     ) && /^#[a-z0-9-]{0,64}$|^$/.test(url.hash)
   );
 }
-export function syncMetaPixel() {
+export function syncMetaPixel(pathname?: string) {
   if (typeof window === "undefined") return;
   flushRevocation();
   try {
     if (
-      getMetaConsent() !== "granted" ||
+      !isMetaTrackingEnabled(pathname) ||
       !pixelUrlAllowed(location.href) ||
       (document.referrer && !pixelUrlAllowed(document.referrer))
     ) {
@@ -184,12 +197,7 @@ export function syncMetaPixel() {
   }
 }
 export function getMetaContext(): MetaContextInput | undefined {
-  if (
-    typeof window === "undefined" ||
-    getMetaConsent() !== "granted" ||
-    !metaPagePaths.has(location.pathname)
-  )
-    return;
+  if (typeof window === "undefined" || !isMetaTrackingEnabled()) return;
   try {
     memoryId = localStorage.getItem(consentIdKey) ?? crypto.randomUUID();
     localStorage.setItem(consentIdKey, memoryId);
@@ -216,7 +224,7 @@ export function getMetaContext(): MetaContextInput | undefined {
   };
 }
 function sendBrowser(event: MetaBrowserEvent) {
-  if (event.test || getMetaConsent() !== "granted") return;
+  if (event.test || !isMetaTrackingEnabled()) return;
   syncMetaPixel();
   const state = window.__adfMeta;
   if (!state?.granted || !state.initialized) return;
@@ -248,11 +256,11 @@ function sendBrowser(event: MetaBrowserEvent) {
   }
 }
 export function trackMetaPage(pathname: string) {
-  if (typeof window === "undefined" || getMetaConsent() !== "granted") return;
-  syncMetaPixel();
+  if (typeof window === "undefined") return;
+  syncMetaPixel(pathname);
   if (window.__adfMetaPagePath === pathname) return;
   window.__adfMetaPagePath = pathname;
-  if (!metaPagePaths.has(pathname)) return;
+  if (!isMetaTrackingEnabled(pathname)) return;
   const names: ("PageView" | "ViewContent")[] = [
     "PageView",
     ...(metaCampaignPaths.has(pathname) ? ["ViewContent" as const] : []),
@@ -279,11 +287,11 @@ export function trackMetaCheckout(result: PaymentResult) {
   if (result.meta?.eventName === "InitiateCheckout" && result.status === "created")
     sendBrowser(result.meta);
 }
-export function trackMetaDonate(result: PaymentResult) {
+export async function trackMetaDonate(result: PaymentResult) {
   if (
     !isCapturedDonation(result) ||
     result.receipt.test ||
-    getMetaConsent() !== "granted" ||
+    !isMetaTrackingEnabled() ||
     !Number.isSafeInteger(result.amount) ||
     result.amount <= 0 ||
     !result.receipt.paymentId
@@ -300,6 +308,11 @@ export function trackMetaDonate(result: PaymentResult) {
           test: false,
         };
   const send = () => sendBrowser(event);
-  if (navigator.locks) void navigator.locks.request(event.eventId, send).catch(() => {});
-  else send();
+  if (navigator.locks) {
+    try {
+      await navigator.locks.request(event.eventId, { signal: AbortSignal.timeout(1000) }, send);
+    } catch {
+      /* Server delivery remains available if a browser lock is unavailable. */
+    }
+  } else send();
 }

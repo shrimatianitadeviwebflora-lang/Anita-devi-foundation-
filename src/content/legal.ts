@@ -43,7 +43,7 @@ export const legalPages: Record<LegalSlug, { title: string; blocks: LegalBlock[]
       },
       {
         t: "p",
-        v: "If you allow ad measurement, Meta Pixel and our server share page visits, checkout starts and verified donation events, including amount and currency, with Meta. With that permission we also send SHA-256 hashes of the email and Indian mobile number provided for your donation receipt to help match events. Hashes can still be matched to Meta accounts; they are not anonymous data. Matching may include existing Meta browser and click cookies, browser information and the real visitor IP from a configured trusted hosting platform. We do not send PAN, postal address, dedication, donation-purpose fields or sensitive payment details. You can withdraw permission under Ad measurement settings in the footer. Withdrawal stops future sharing and cancels pending server events when the request reaches our server; it cannot recall events already sent to Meta.",
+        v: "Ad measurement starts automatically when you visit /donate unless you have turned it off. Meta Pixel and our server share donation-page visits, checkout starts and verified donation events, including amount and currency, with Meta to measure our ads. Matching may include existing Meta browser and click cookies, browser information and the real visitor IP from a configured trusted hosting platform. Donor email and phone numbers, including hashes, PAN, postal address, dedication, donation-purpose fields and sensitive payment details are not sent. Other website pages do not start ad measurement. You can turn measurement off or back on under Ad measurement settings on this Privacy Policy page; a previous decline remains in effect. Turning it off stops future sharing and cancels pending server events when the request reaches our server; it cannot recall events already sent to Meta.",
       },
       {
         t: "h",
@@ -224,7 +224,7 @@ export const legalPagesHi: Record<LegalSlug, { title: string; blocks: LegalBlock
       { t: "h", v: "ऑनलाइन दान" },
       {
         t: "p",
-        v: "आपकी अनुमति से, Meta Pixel और हमारा सर्वर पेज विज़िट, चेकआउट और पुष्टि किए गए दान की राशि व मुद्रा Meta से साझा करते हैं। दान मिलान के लिए रसीद में दिए ईमेल और भारतीय मोबाइल नंबर के SHA-256 हैश, मौजूदा Meta कुकी, ब्राउज़र जानकारी और विश्वसनीय होस्टिंग से प्राप्त वास्तविक IP साझा हो सकती है। हैश का Meta खातों से मिलान हो सकता है; यह गुमनाम डेटा नहीं है। PAN, डाक पता, समर्पण, दान का उद्देश्य या संवेदनशील भुगतान विवरण नहीं भेजे जाते। फ़ुटर में विज्ञापन मापन सेटिंग्स से अनुमति वापस लें। अनुरोध सर्वर तक पहुँचने पर आगे का साझाकरण और लंबित इवेंट रुकते हैं; पहले भेजे इवेंट वापस नहीं लिए जा सकते।",
+        v: "यदि आपने विज्ञापन मापन बंद नहीं किया है, तो /donate पर आते ही यह अपने आप शुरू होता है। Meta Pixel और हमारा सर्वर विज्ञापन मापने के लिए दान पेज की विज़िट, चेकआउट और पुष्टि किए गए दान की राशि व मुद्रा Meta से साझा करते हैं। मिलान में मौजूदा Meta कुकी, ब्राउज़र जानकारी और विश्वसनीय होस्टिंग से प्राप्त वास्तविक IP शामिल हो सकते हैं। दानकर्ता का ईमेल या मोबाइल नंबर, उनके हैश सहित, PAN, डाक पता, समर्पण, दान का उद्देश्य और संवेदनशील भुगतान विवरण नहीं भेजे जाते। वेबसाइट के अन्य पेज विज्ञापन मापन शुरू नहीं करते। इस गोपनीयता नीति पेज की विज्ञापन मापन सेटिंग्स से इसे बंद या दोबारा चालू करें; आपकी पिछली अस्वीकृति लागू रहती है। बंद करने का अनुरोध सर्वर तक पहुँचने पर आगे का साझाकरण और लंबित इवेंट रुकते हैं; पहले भेजे इवेंट वापस नहीं लिए जा सकते।",
       },
       {
         t: "p",

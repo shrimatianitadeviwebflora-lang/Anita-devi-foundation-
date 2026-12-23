@@ -28,7 +28,7 @@ export function MetaPixelConsent() {
         type="button"
         aria-expanded={open}
         aria-controls={open ? "ad-measurement-settings" : undefined}
-        className="inline-flex min-h-9 cursor-pointer items-center text-background/80 hover:text-brand focus-visible:outline-brand focus-visible:underline"
+        className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-brand-action underline underline-offset-2 focus-visible:outline-brand"
         onClick={() => setOpen(!open)}
       >
         {isHindi ? "विज्ञापन मापन सेटिंग्स" : "Ad measurement settings"}
@@ -41,15 +41,15 @@ export function MetaPixelConsent() {
         >
           <p>
             {isHindi
-              ? "आपकी अनुमति से, हम Meta Pixel और सर्वर के माध्यम से पेज विज़िट, चेकआउट और पुष्टि किए गए दान की राशि Meta से साझा करते हैं। दान मिलान के लिए ईमेल और मोबाइल नंबर के हैश तथा ब्राउज़र/IP जानकारी भी साझा होती है। आप फ़ुटर से अनुमति वापस ले सकते हैं।"
-              : "With your permission, Meta Pixel and our server share page visits, checkout starts and verified donation amounts with Meta. Hashed email and mobile numbers, plus browser/IP information, help match donations. You can withdraw permission in the footer."}
+              ? "/donate पर विज्ञापन मापन अपने आप शुरू होता है, जब तक आप इसे बंद न करें। Meta Pixel और हमारा सर्वर पेज विज़िट, चेकआउट, पुष्टि किए गए दान की राशि तथा ब्राउज़र/IP जानकारी Meta से साझा करते हैं। दानकर्ता का ईमेल या मोबाइल नंबर, उनके हैश सहित, नहीं भेजा जाता। यहाँ से मापन बंद या दोबारा चालू कर सकते हैं। आपकी पिछली अस्वीकृति का सम्मान किया जाता है।"
+              : "Ad measurement starts automatically on /donate unless you turn it off. Meta Pixel and our server share page visits, checkout starts, verified donation amounts and browser/IP information with Meta. Donor email and phone numbers, including hashes, are not sent. You can turn measurement off or back on here. A previous decline is respected."}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => choose("denied")}>
-              {isHindi ? "अस्वीकार करें" : "Decline"}
+              {isHindi ? "विज्ञापन मापन बंद करें" : "Turn off ad measurement"}
             </Button>
             <Button onClick={() => choose("granted")}>
-              {isHindi ? "अनुमति दें" : "Allow ad measurement"}
+              {isHindi ? "विज्ञापन मापन चालू करें" : "Turn on ad measurement"}
             </Button>
           </div>
         </aside>

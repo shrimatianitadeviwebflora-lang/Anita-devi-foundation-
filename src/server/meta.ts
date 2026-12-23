@@ -6,7 +6,6 @@ import {
   donationEventId,
   type MetaBrowserEvent,
 } from "../lib/meta";
-import type { DonationRequest } from "../lib/payment";
 import type { MetaStore } from "./meta-store";
 
 export type MetaConfig = {
@@ -35,18 +34,11 @@ export const metaContextSchema = z
       .optional(),
   })
   .strict();
-const sha256 = async (value: string) =>
-  Array.from(
-    new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))),
-    (n) => n.toString(16).padStart(2, "0"),
-  ).join("");
-
 export async function makeMetaContext(
   input: unknown,
   request: Request,
   origin: string,
   test: boolean,
-  donor?: DonationRequest,
   trustedProxy?: MetaConfig["trustedProxy"],
 ): Promise<MetaContext> {
   const data = metaContextSchema.parse(input);
@@ -79,19 +71,17 @@ export async function makeMetaContext(
     userData["client_ip_address"] = forwardedIp;
   if (data.fbp) userData["fbp"] = data.fbp;
   if (data.fbc) userData["fbc"] = data.fbc;
-  // Only existing receipt contact fields. No names, PAN, address, cause, dedication or payment details.
-  if (donor) {
-    userData["em"] = [await sha256(donor.email.trim().toLowerCase())];
-    const phone = donor.phone.replace(/\D/g, "");
-    const normalized = phone.length === 10 ? "91" + phone : phone;
-    if (/^91[6-9]\d{9}$/.test(normalized)) userData["ph"] = [await sha256(normalized)];
-  }
+  // Automatic landing-page measurement never includes donor contact fields,
+  // including email/phone hashes. Receipt data stays in the payment backend.
   return { consentId: data.consentId, sourceUrl: data.sourceUrl, userData, test };
 }
 export function metaEnabled(config: MetaConfig | undefined, test: boolean) {
   return !!config?.token && (!test || !!config.testCode);
 }
 export async function queueMeta(store: MetaStore, context: MetaContext, event: MetaBrowserEvent) {
+  // Retain an idempotency row for recovered legacy captures too. flushMeta
+  // discards disabled routes before delivery, so old captures cannot occupy
+  // all ten recovery slots forever and starve eligible /donate payments.
   if (!(await store.consent(context.consentId))) return;
   const payload = {
     event_name: event.eventName,
@@ -99,13 +89,21 @@ export async function queueMeta(store: MetaStore, context: MetaContext, event: M
     event_time: event.eventTime,
     action_source: "website",
     event_source_url: context.sourceUrl,
-    user_data: context.userData,
+    user_data: measurementUserData(context.userData),
     ...(event.value !== undefined ? { custom_data: { value: event.value, currency: "INR" } } : {}),
   };
   await store.enqueue(
     event.eventId,
     context.consentId,
     JSON.stringify({ event: payload, test: context.test }),
+  );
+}
+function measurementUserData(data: MetaContext["userData"]) {
+  // Also redact contacts from contexts saved by the earlier opt-in integration.
+  return Object.fromEntries(
+    Object.entries(data).filter(([key]) =>
+      ["client_user_agent", "client_ip_address", "fbp", "fbc"].includes(key),
+    ),
   );
 }
 export function paymentMetaEvent(
@@ -139,10 +137,14 @@ export async function flushMeta(store: MetaStore, config: MetaConfig) {
         const payload = JSON.parse(row.payload);
         const age = Math.floor(now / 1000) - payload.event.event_time;
         // Test codes are never applied retroactively to production queue entries.
-        if (age > 7 * 86400 || age < -60 || (payload.test && !config.testCode)) {
+        if (!metaPagePaths.has(new URL(payload.event.event_source_url).pathname)) {
+          state = "dead";
+          code = "route_disabled";
+        } else if (age > 7 * 86400 || age < -60 || (payload.test && !config.testCode)) {
           state = "dead";
           code = "expired_or_test_disabled";
         } else if (await store.consent(row.consent_id)) {
+          payload.event.user_data = measurementUserData(payload.event.user_data);
           const response = await fetch(`https://graph.facebook.com/v25.0/${META_PIXEL_ID}/events`, {
             method: "POST",
             redirect: "error",

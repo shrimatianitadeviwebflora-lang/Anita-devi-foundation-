@@ -57,6 +57,7 @@ afterEach(() => {
   document.cookie = "adf_locale=; path=/; max-age=0";
   document.documentElement.lang = "en";
   delete window.fbq;
+  Reflect.deleteProperty(navigator, "locks");
   vi.unstubAllGlobals();
 });
 
@@ -197,6 +198,7 @@ function buildTestRouter(initialPath: string) {
 
 async function renderAt(initialPath: string) {
   cleanup();
+  history.replaceState(null, "", initialPath);
   const { router } = buildTestRouter(initialPath);
   await router.load();
   const view = render(<RouterProvider router={router} />);
@@ -248,7 +250,8 @@ async function submitDonationDetails() {
 function stubConsentedPixel() {
   const fbq = vi.fn();
   window.fbq = fbq;
-  localStorage.setItem(metaConsentKey, "granted");
+  // Automatic /donate measurement must not require a stored Allow choice.
+  localStorage.removeItem(metaConsentKey);
   return () => fbq.mock.calls.filter((call) => call[2] === "Donate");
 }
 
@@ -743,6 +746,18 @@ describe("Website end-to-end flows", () => {
 
   it("waits for backend capture, then opens the confirmation route and counts the donation once", async () => {
     const donateCalls = stubConsentedPixel();
+    let release!: () => void;
+    const lockGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const lockRequest = vi.fn(async (_id, _options, send) => {
+      await lockGate;
+      send();
+    });
+    Object.defineProperty(navigator, "locks", {
+      configurable: true,
+      value: { request: lockRequest },
+    });
     const { open, options } = stubDonationCheckout();
     const captured: PaymentResult = {
       ...checkoutResult,
@@ -781,6 +796,11 @@ describe("Website end-to-end flows", () => {
     expect(router.state.location.pathname).toBe("/donate");
     expect(donateCalls()).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Check payment status" }));
+
+    await waitFor(() => expect(lockRequest).toHaveBeenCalledOnce());
+    expect(router.state.location.pathname).toBe("/donate");
+    expect(donateCalls()).toEqual([]);
+    release();
 
     expect(await screen.findByText("Payment verified. Your receipt is ready.")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/donation-confirmation");
@@ -1226,7 +1246,7 @@ describe("Website end-to-end flows", () => {
 
     await renderAt("/privacy-policy-2");
     expect(await screen.findByRole("heading", { name: "गोपनीयता नीति" })).toBeInTheDocument();
-  });
+  }, 15000); // This integration case renders five full routes, including the image gallery.
 
   it("renders /food-donation and /cow-donation in English and Hindi", async () => {
     await renderAt("/food-donation");

@@ -16,7 +16,7 @@ import {
   type MetaConfig,
   type MetaContext,
 } from "./meta";
-import type { MetaBrowserEvent } from "../lib/meta";
+import { metaPagePaths, type MetaBrowserEvent } from "../lib/meta";
 
 type Config = {
   ledger: Ledger;
@@ -144,8 +144,8 @@ async function result(c: Config, row: RecordRow): Promise<PaymentResult> {
   if (c.meta) {
     try {
       const raw = await c.meta.store.context(row.reference);
-      if (raw) {
-        const context = JSON.parse(raw) as MetaContext;
+      const context = raw ? (JSON.parse(raw) as MetaContext) : undefined;
+      if (context && metaPagePaths.has(new URL(context.sourceUrl).pathname)) {
         tracking =
           row.status === "captured" && row.payment_id && row.verified
             ? paymentMetaEvent(
@@ -569,7 +569,6 @@ export async function handlePayment(request: Request, c: Config) {
             request,
             c.origin,
             c.mode === "test",
-            donor,
             c.meta.config.trustedProxy,
           );
         } catch {
@@ -697,7 +696,6 @@ async function handleMeta(request: Request, c: Config) {
     request,
     c.origin,
     c.mode === "test",
-    undefined,
     config.trustedProxy,
   );
   if (!metaEnabled(config, context.test)) return json({ queued: false, reason: "disabled" });

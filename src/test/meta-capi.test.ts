@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { DatabaseSync } from "node:sqlite";
-import { createHash, createHmac } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handlePayment } from "../server/donations";
 import { initialize } from "../server/donation-store";
@@ -53,7 +53,6 @@ let defer: ((task: Promise<unknown>) => void) | undefined;
 let order: Record<string, unknown>;
 const secret = "fixture-secret";
 const sign = (text: string) => createHmac("sha256", secret).update(text).digest("hex");
-const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 function request(path: string, body: object | string, headers: Record<string, string> = {}) {
   return handlePayment(
     new Request(origin + path, {
@@ -237,7 +236,7 @@ describe("Verified donation CAPI with real SQLite and mocked external providers"
       { state: "dead", payload: "{}" },
     );
   });
-  it("pairs backend IDs and values, hashes eligible contact data and deduplicates callbacks/webhooks", async () => {
+  it("pairs backend IDs and values without donor contacts and deduplicates callbacks/webhooks", async () => {
     const initial = await create();
     expect(initial.meta.eventName).toBe("InitiateCheckout");
     expect(calls("InitiateCheckout")[0]!.body.data[0]!["event_id"]).toBe(initial.meta.eventId);
@@ -263,13 +262,13 @@ describe("Verified donation CAPI with real SQLite and mocked external providers"
       event_source_url: origin + "/donate",
       custom_data: { value: 501, currency: "INR" },
       user_data: {
-        em: [sha("asha@example.org")],
-        ph: [sha("919876543210")],
         fbp: consent.fbp,
         fbc: consent.fbc,
         client_user_agent: "Fixture Browser",
       },
     });
+    expect(donation.body.data[0]!["user_data"]).not.toHaveProperty("em");
+    expect(donation.body.data[0]!["user_data"]).not.toHaveProperty("ph");
     expect(donation.url).not.toContain(config.token);
     expect(donation.init.headers).toMatchObject({ authorization: "Bearer fixture-meta-token" });
     for (const privateValue of [
@@ -424,20 +423,18 @@ describe("Page event boundary", () => {
       (await makeMetaContext(consent, req, origin, false)).userData["client_ip_address"],
     ).toBeUndefined();
     expect(
-      (await makeMetaContext(consent, req, origin, false, undefined, "cloudflare")).userData[
+      (await makeMetaContext(consent, req, origin, false, "cloudflare")).userData[
         "client_ip_address"
       ],
     ).toBe("203.0.113.20");
     expect(
-      (await makeMetaContext(consent, req, origin, false, undefined, "vercel")).userData[
-        "client_ip_address"
-      ],
+      (await makeMetaContext(consent, req, origin, false, "vercel")).userData["client_ip_address"],
     ).toBe("203.0.113.21");
     const invalid = new Request(origin, {
       headers: { "user-agent": "Fixture", "cf-connecting-ip": "not-an-ip" },
     });
     expect(
-      (await makeMetaContext(consent, invalid, origin, false, undefined, "cloudflare")).userData[
+      (await makeMetaContext(consent, invalid, origin, false, "cloudflare")).userData[
         "client_ip_address"
       ],
     ).toBeUndefined();
@@ -460,6 +457,10 @@ describe("Page event boundary", () => {
       (await request("/api/meta/events", { ...page, eventTime: page.eventTime - 600 })).status,
     ).toBe(400);
     expect((await request("/api/meta/events", { ...page, value: 501 })).status).toBe(400);
+    for (const path of ["/", "/about", "/food-donation", "/donation-confirmation", "/donate-extra"])
+      expect(
+        (await request("/api/meta/events", { ...page, sourceUrl: origin + path })).status,
+      ).toBe(400);
     expect(
       (
         await request("/api/meta/events", {
@@ -472,5 +473,60 @@ describe("Page event boundary", () => {
     await Promise.all([request("/api/meta/events", page), request("/api/meta/events", page)]);
     expect(calls("PageView")).toHaveLength(1);
     expect((await request("/api/meta/events", "x".repeat(2050))).status).toBe(413);
+  });
+  it("drops previously queued non-donation pages and strips old contact hashes before retrying", async () => {
+    await store.consent(consent.consentId);
+    const oldPage = crypto.randomUUID();
+    const validPage = crypto.randomUUID();
+    const event = {
+      event_name: "PageView",
+      event_time: Math.floor(Date.now() / 1000),
+      action_source: "website",
+      user_data: { client_user_agent: "Fixture", em: ["old-email-hash"], ph: ["old-phone-hash"] },
+    };
+    for (const [id, path] of [
+      [oldPage, "/about"],
+      [validPage, "/donate"],
+    ] as const)
+      await store.enqueue(
+        id,
+        consent.consentId,
+        JSON.stringify({
+          event: { ...event, event_id: id, event_source_url: origin + path },
+          test: false,
+        }),
+      );
+    await flushMeta(store, config);
+    expect(providerRequests).toHaveLength(1);
+    expect(providerRequests[0]!.body.data[0]).toMatchObject({
+      event_id: validPage,
+      user_data: { client_user_agent: "Fixture" },
+    });
+    expect(providerRequests[0]!.body.data[0]!["user_data"]).not.toHaveProperty("em");
+    expect(providerRequests[0]!.body.data[0]!["user_data"]).not.toHaveProperty("ph");
+    expect(
+      db.prepare("SELECT state,result,payload FROM meta_outbox WHERE id=?").get(oldPage),
+    ).toMatchObject({ state: "dead", result: "route_disabled", payload: "{}" });
+  });
+  it("retires a recovered legacy campaign capture without sending it or blocking subsequent recovery", async () => {
+    const initial = await create();
+    const context = JSON.parse((await store.context(initial.reference))!);
+    context.sourceUrl = origin + "/food-donation";
+    db.prepare("UPDATE meta_contexts SET payload=? WHERE reference=?").run(
+      JSON.stringify(context),
+      initial.reference,
+    );
+    captured = true;
+    expect((await verify()).status).toBe(200);
+    expect(calls("Donate")).toHaveLength(0);
+    expect(
+      (await request("/api/meta/retry", {}, { authorization: "Bearer fixture-retry-secret" }))
+        .status,
+    ).toBe(200);
+    expect(calls("Donate")).toHaveLength(0);
+    expect(
+      db.prepare("SELECT state,result FROM meta_outbox WHERE id='donate:pay_fixture123'").get(),
+    ).toMatchObject({ state: "dead", result: "route_disabled" });
+    expect(await store.captures()).toEqual([]);
   });
 });

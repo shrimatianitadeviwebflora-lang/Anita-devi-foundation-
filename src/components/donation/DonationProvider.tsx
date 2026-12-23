@@ -115,8 +115,16 @@ export function DonationProvider({ children }: { children: ReactNode }) {
       }
       setOutcome(result);
       close();
-      if (captured && track) trackMetaDonate(result);
-      void router.navigate({ to: captured ? "/donation-confirmation" : "/contact", replace: true });
+      const navigate = () => {
+        void router.navigate({
+          to: captured ? "/donation-confirmation" : "/contact",
+          replace: true,
+        });
+      };
+      // Complete the bounded browser lock on the verified donation page before
+      // route tracking revokes Pixel on the confirmation page. CAPI is independent.
+      if (captured && track) void trackMetaDonate(result).then(navigate, navigate);
+      else navigate();
     },
     [close, router],
   );

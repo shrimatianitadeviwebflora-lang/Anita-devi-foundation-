@@ -1,5 +1,7 @@
 # Meta tracking implementation and QA report
 
+> Historical report for the original opt-in release. The owner's 24 December request changes the scope to automatic `/donate` measurement with opt-out and removes contact matching. See [TRACKING-DONATE-UPDATE.md](TRACKING-DONATE-UPDATE.md) for current behavior and verification; the original audit and baseline below remain historical evidence.
+
 Website: https://shrimatianitadevifoundation.org/
 
 Organization: Shrimati Anita Devi Foundation

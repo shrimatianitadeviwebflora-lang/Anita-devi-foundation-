@@ -6,6 +6,7 @@ import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { BentoCardsGrid, BoldMarquee, type BentoCardItem } from "./PageShowcase";
 import { SectionHeading } from "./SectionHeading";
+import { MetaPixelConsent } from "./MetaPixelConsent";
 
 const LEGAL_TONES: BentoCardItem["tone"][] = ["default", "mint", "ink"];
 const LEGAL_SPANS: BentoCardItem["span"][] = ["wide", "narrow", "full"];
@@ -61,6 +62,12 @@ export function LegalPage({ slug }: { slug: LegalSlug }) {
               return <p key={index}>{block.v}</p>;
             })}
           </div>
+
+          {slug === "privacy-policy-2" && (
+            <div id="ad-measurement-preferences" className="mt-8">
+              <MetaPixelConsent />
+            </div>
+          )}
 
           <div className="mt-12 rounded-2xl border border-brand/25 card-emerald-frost p-6 text-sm text-brand-ink/85 shadow-[0_12px_28px_-14px_oklch(0.45_0.12_150/0.2)]">
             {t.legalPage.questionsPrefix}{" "}

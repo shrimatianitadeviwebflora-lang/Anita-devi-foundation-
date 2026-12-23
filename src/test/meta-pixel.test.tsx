@@ -30,10 +30,10 @@ let pixel: typeof import("@/components/donation/meta-pixel");
 const eventCalls = (name: string) =>
   (window.fbq as ReturnType<typeof vi.fn>).mock.calls.filter((args) => args[2] === name);
 let requests: { path: string; body: Record<string, unknown> }[];
-describe("Consent-aware Meta browser tracking", () => {
+describe("Donation-only automatic Meta tracking with opt-out", () => {
   beforeEach(async () => {
     vi.resetModules();
-    history.replaceState(null, "", "/");
+    history.replaceState(null, "", "/donate");
     requests = [];
     vi.stubGlobal(
       "fetch",
@@ -56,7 +56,7 @@ describe("Consent-aware Meta browser tracking", () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
-  it("loads one script after explicit opt-in, never before or on decline", async () => {
+  it("starts on /donate without an Allow click and retains a working opt-out", async () => {
     const { MetaPixelConsent } = await import("@/components/site/MetaPixelConsent");
     const { I18nProvider } = await import("@/lib/i18n");
     render(
@@ -64,33 +64,121 @@ describe("Consent-aware Meta browser tracking", () => {
         <MetaPixelConsent />
       </I18nProvider>,
     );
+    expect(localStorage.getItem(pixel.metaConsentKey)).toBeNull();
+    pixel.trackMetaPage("/donate");
+    pixel.trackMetaPage("/donate");
+    expect(window.fbq?.queue?.filter((c) => c[2] === "PageView")).toHaveLength(1);
+    expect(window.fbq?.queue?.filter((c) => c[2] === "ViewContent")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /Allow/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ad measurement settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Turn off ad measurement" }));
+    const before = requests.filter((r) => r.path.endsWith("events")).length;
+    pixel.trackMetaPage("/donate");
+    pixel.trackMetaDonate(result);
+    expect(pixel.getMetaContext()).toBeUndefined();
+    expect(requests.filter((r) => r.path.endsWith("events"))).toHaveLength(before);
+    fireEvent.click(screen.getByRole("button", { name: "Ad measurement settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Turn on ad measurement" }));
+    pixel.syncMetaPixel();
+    pixel.trackMetaPage("/donate");
+    expect(window.fbq?.queue?.filter((c) => c[0] === "init")).toEqual([["init", id]]);
+    expect(window.fbq?.queue?.filter((c) => c[2] === "PageView")).toHaveLength(2);
+    expect(document.querySelectorAll('script[src*="connect.facebook.net"]')).toHaveLength(1);
+  });
+  it("never installs Pixel or sends a context on other pages, even for a saved opt-in", () => {
+    for (const path of [
+      "/",
+      "/about",
+      "/food-donation",
+      "/donation-confirmation",
+      "/donate-extra",
+    ]) {
+      history.replaceState(null, "", path);
+      pixel.saveMetaConsent("granted");
+      pixel.trackMetaPage(path);
+      expect(pixel.getMetaContext()).toBeUndefined();
+      expect(window.fbq).toBeUndefined();
+    }
+    expect(requests).toEqual([]);
+  });
+  it("honors a saved decline on a fresh donation visit", () => {
+    localStorage.setItem(pixel.metaConsentKey, "denied");
+    pixel.trackMetaPage("/donate");
     pixel.trackMetaDonate(result);
     expect(window.fbq).toBeUndefined();
-    fireEvent.click(screen.getByRole("button", { name: "Ad measurement settings" }));
-    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
-    expect(window.fbq).toBeUndefined();
-    expect(requests).toHaveLength(0);
-    fireEvent.click(screen.getByRole("button", { name: "Ad measurement settings" }));
-    fireEvent.click(screen.getByRole("button", { name: "Allow ad measurement" }));
-    pixel.syncMetaPixel();
-    pixel.trackMetaPage("/");
-    expect(window.fbq?.queue).toEqual([
-      ["consent", "grant"],
-      ["set", "autoConfig", false, id],
-      ["init", id],
-      ["trackSingle", id, "PageView", {}, { eventID: expect.any(String) }],
-    ]);
-    expect(document.querySelectorAll('script[src*="connect.facebook.net"]')).toHaveLength(1);
+    expect(requests).toEqual([]);
+  });
+  it("does not override an opt-out when browser preference storage cannot be read", () => {
+    const descriptor = Object.getOwnPropertyDescriptor(window, "localStorage")!;
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
+      get() {
+        throw Error("blocked storage");
+      },
+    });
+    try {
+      pixel.trackMetaPage("/donate");
+      expect(window.fbq).toBeUndefined();
+      expect(pixel.getMetaContext()).toBeUndefined();
+      expect(requests).toEqual([]);
+    } finally {
+      Object.defineProperty(window, "localStorage", descriptor);
+    }
+  });
+  it("does not send a verified browser donation after opt-out while its cross-tab lock is pending", async () => {
+    window.fbq = vi.fn<(...args: unknown[]) => void>();
+    let release!: () => void;
+    const wait = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    Object.defineProperty(navigator, "locks", {
+      configurable: true,
+      value: {
+        request: vi.fn(async (_name, _options, send) => {
+          await wait;
+          send();
+        }),
+      },
+    });
+    try {
+      pixel.trackMetaPage("/donate");
+      const delivery = pixel.trackMetaDonate(result);
+      pixel.saveMetaConsent("denied");
+      release();
+      await delivery;
+      expect(eventCalls("Donate")).toHaveLength(0);
+    } finally {
+      Reflect.deleteProperty(navigator, "locks");
+    }
+  });
+  it("starts on the trailing-slash URL and revokes Pixel when leaving the donation page", () => {
+    window.fbq = vi.fn<(...args: unknown[]) => void>();
+    history.replaceState(null, "", "/donate/");
+    pixel.trackMetaPage("/donate/");
+    expect(eventCalls("PageView")).toHaveLength(1);
+    expect(pixel.getMetaContext()?.sourceUrl).toBe(location.origin + "/donate/");
+    history.replaceState(null, "", "/about");
+    pixel.trackMetaPage("/about");
+    expect(window.fbq).toHaveBeenCalledWith("consent", "revoke");
+    expect(pixel.getMetaContext()).toBeUndefined();
+    pixel.trackMetaDonate(result);
+    expect(eventCalls("Donate")).toHaveLength(0);
+    history.replaceState(null, "", "/donate");
+    pixel.trackMetaPage("/donate");
+    expect(eventCalls("PageView")).toHaveLength(2);
   });
   it("pairs page IDs, strips query/hash, tracks navigation once and returning visits distinctly", () => {
     window.fbq = vi.fn<(...args: unknown[]) => void>();
-    pixel.saveMetaConsent("granted");
+    pixel.trackMetaPage("/donate");
     const first = eventCalls("PageView")[0]![4];
-    history.replaceState(null, "", "/food-donation?utm_source=facebook#food");
-    pixel.trackMetaPage("/food-donation");
-    pixel.trackMetaPage("/food-donation");
+    history.replaceState(null, "", "/about");
+    pixel.trackMetaPage("/about");
+    expect(eventCalls("PageView")).toHaveLength(1);
+    history.replaceState(null, "", "/donate?utm_source=facebook#food");
+    pixel.trackMetaPage("/donate");
+    pixel.trackMetaPage("/donate");
     expect(eventCalls("PageView")).toHaveLength(2);
-    expect(eventCalls("ViewContent")).toHaveLength(1);
+    expect(eventCalls("ViewContent")).toHaveLength(2);
     const pageRequests = requests.filter((r) => r.path.endsWith("events"));
     for (const req of pageRequests) {
       const call = eventCalls(req.body["eventName"] as string).find(
@@ -100,7 +188,7 @@ describe("Consent-aware Meta browser tracking", () => {
       expect(req.body["sourceUrl"]).not.toMatch(/[?#]/);
     }
     pixel.trackMetaPage("/unknown");
-    pixel.trackMetaPage("/food-donation");
+    pixel.trackMetaPage("/donate");
     expect(eventCalls("PageView")).toHaveLength(3);
     expect(eventCalls("PageView")[2]![4]).not.toEqual(first);
     expect(JSON.stringify(requests)).not.toContain("private");
@@ -108,19 +196,22 @@ describe("Consent-aware Meta browser tracking", () => {
   it("keeps private query values out of Pixel URLs and server payloads", () => {
     window.fbq = vi.fn<(...args: unknown[]) => void>();
     pixel.saveMetaConsent("granted");
-    history.replaceState(null, "", "/food-donation?pan=ABCDE1234F&email=private%40example.org");
-    pixel.trackMetaPage("/food-donation");
-    expect(eventCalls("ViewContent")).toHaveLength(0);
+    history.replaceState(null, "", "/about");
+    pixel.trackMetaPage("/about");
+    history.replaceState(null, "", "/donate?pan=ABCDE1234F&email=private%40example.org");
+    pixel.trackMetaPage("/donate");
+    expect(eventCalls("ViewContent")).toHaveLength(1);
     const last = requests.at(-1)!;
-    expect(last.body["sourceUrl"]).toBe(location.origin + "/food-donation");
+    expect(last.body["sourceUrl"]).toBe(location.origin + "/donate");
     expect(JSON.stringify(requests)).not.toContain("ABCDE1234F");
     expect(JSON.stringify(requests)).not.toContain("private");
   });
-  it("does not silently reuse old Pixel-only consent for contact matching", () => {
-    localStorage.setItem("adf.meta.consent.v1", "granted");
+  it("also respects a legacy decline", () => {
+    localStorage.setItem("adf.meta.consent.v1", "denied");
     pixel.syncMetaPixel();
     expect(window.fbq).toBeUndefined();
     expect(pixel.getMetaContext()).toBeUndefined();
+    localStorage.removeItem("adf.meta.consent.v1");
   });
   it("can queue a sanitized server page on a private URL without installing the Pixel", () => {
     history.replaceState(null, "", "/donate?pan=ABCDE1234F");
@@ -243,7 +334,7 @@ describe("Consent-aware Meta browser tracking", () => {
   it("tracks completed TanStack navigation without duplicates from rerenders or search changes", async () => {
     const { MetaTracking } = await import("@/components/site/MetaTracking");
     window.fbq = vi.fn<(...args: unknown[]) => void>();
-    pixel.saveMetaConsent("granted");
+    history.replaceState(null, "", "/");
     const root = createRootRoute({
       component: () => (
         <>
@@ -259,7 +350,7 @@ describe("Consent-aware Meta browser tracking", () => {
     });
     const food = createRoute({
       getParentRoute: () => root,
-      path: "/food-donation",
+      path: "/donate",
       component: () => <p>Food</p>,
     });
     const router = createRouter({
@@ -268,17 +359,17 @@ describe("Consent-aware Meta browser tracking", () => {
     });
     const view = render(<RouterProvider router={router} />);
     await screen.findByText("Home");
-    expect(eventCalls("PageView")).toHaveLength(1);
+    expect(eventCalls("PageView")).toHaveLength(0);
     view.rerender(<RouterProvider router={router} />);
-    history.replaceState(null, "", "/food-donation");
+    history.replaceState(null, "", "/donate");
     await act(async () => {
-      await router.navigate({ to: "/food-donation" });
+      await router.navigate({ to: "/donate" });
     });
-    await waitFor(() => expect(eventCalls("PageView")).toHaveLength(2));
+    await waitFor(() => expect(eventCalls("PageView")).toHaveLength(1));
     expect(eventCalls("ViewContent")).toHaveLength(1);
     await act(async () => {
-      await router.navigate({ to: "/food-donation", search: { lang: "hi" } as never });
+      await router.navigate({ to: "/donate", search: { lang: "hi" } as never });
     });
-    expect(eventCalls("PageView")).toHaveLength(2);
+    expect(eventCalls("PageView")).toHaveLength(1);
   });
 });

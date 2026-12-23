@@ -545,6 +545,15 @@ function DonatePage() {
               cause={cause}
               initialAmount={amount}
             />
+            <p className="mt-2 text-center text-xs leading-relaxed text-muted-foreground">
+              {copy(
+                "Meta ad measurement starts on this page unless disabled in Privacy Policy settings. ",
+                "गोपनीयता नीति की सेटिंग्स में बंद न होने पर इस पेज पर Meta विज्ञापन मापन शुरू होता है। ",
+              )}
+              <Link to="/privacy-policy-2" className="underline underline-offset-2">
+                {copy("Privacy details", "गोपनीयता जानकारी")}
+              </Link>
+            </p>
           </div>
           <div className="appeal-trust flex items-center justify-center gap-x-3 text-[.8125rem] font-semibold text-brand-ink min-[360px]:gap-x-4 lg:text-sm">
             <Link

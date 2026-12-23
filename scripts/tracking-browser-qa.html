@@ -78,19 +78,24 @@
         saveMetaConsent("granted");
         trackMetaPage("/");
         trackMetaPage("/");
-        check("Initial PageView is sent once", events("PageView").length === 1);
-        history.replaceState(null, "", "/food-donation?utm_source=qa");
-        trackMetaPage("/food-donation");
-        trackMetaPage("/food-donation");
         check(
-          "Route changes send one PageView and one ViewContent",
-          events("PageView").length === 2 && events("ViewContent").length === 1,
+          "Non-donation pages never send tracking, including a saved opt-in",
+          events("PageView").length === 0,
+        );
+        localStorage.removeItem(metaConsentKey);
+        history.replaceState(null, "", "/donate?utm_source=qa");
+        trackMetaPage("/donate");
+        trackMetaPage("/donate");
+        check("Initial PageView is sent once", events("PageView").length === 1);
+        check(
+          "Donation measurement starts without an Allow choice",
+          localStorage.getItem(metaConsentKey) === null && events("ViewContent").length === 1,
         );
         const first = events("PageView")[0][4].eventID;
         history.replaceState(null, "", "/about");
         trackMetaPage("/about");
-        history.replaceState(null, "", "/food-donation");
-        trackMetaPage("/food-donation");
+        history.replaceState(null, "", "/donate");
+        trackMetaPage("/donate");
         check(
           "Returning to a page generates a distinct action ID",
           events("PageView").at(-1)[4].eventID !== first,
