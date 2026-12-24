@@ -1021,14 +1021,14 @@ export const uiEn = {
     eyebrow: "Tax savings & openness",
     title: "80G Tax Receipt Guide.",
     intro:
-      "Shrimati Anita Devi Foundation is a registered Indian NGO (Reg. No. BR/2022/055854, PAN ABHCS6171P). Share your PAN and full postal address on the form to receive an official 80G tax receipt for money donations.",
+      "To request an 80G receipt, select the option on the donation form and enter your PAN and full postal address. The foundation reviews each request after payment.",
     ctaPrimary: "Donate & Request 80G",
     ctaSecondary: "View Bank & PAN Details",
     marqueeItems: [
       "Registered NGO: BR/2022/055854",
       "Foundation PAN: ABHCS6171P",
       "Official 80G receipts on request",
-      "Direct bank & verified UPI",
+      "Razorpay or direct bank transfer",
     ],
     benefitsTitle: "Key Points to Know",
     benefits: [
@@ -1038,15 +1038,15 @@ export const uiEn = {
       },
       {
         title: "PAN & Address Required",
-        body: "Under Indian income-tax rules, your valid 10-character PAN and full postal address are needed on the form to issue an 80G receipt.",
+        body: "Enter your PAN and full postal address in the 80G section of the donation form.",
       },
       {
-        title: "Share Your UTR Number",
-        body: "Sending your 12-digit UPI UTR or NEFT/IMPS reference number helps our accounts team match your payment quickly.",
+        title: "Which reference do I need?",
+        body: "Keep the payment ID shown after Razorpay confirms your donation. Only direct transfers need a UTR or bank reference.",
       },
       {
-        title: "Sent to Your Email",
-        body: "Once verified in our bank statement, your official 80G certificate and donation receipt are emailed to you.",
+        title: "Your 80G request",
+        body: "The payment acknowledgement confirms your donation. The foundation reviews 80G eligibility separately and emails the certificate if approved.",
       },
     ],
     stepsTitle: "How to Get Your 80G Receipt",
@@ -1058,13 +1058,13 @@ export const uiEn = {
       },
       {
         step: "02",
-        title: "Pay via UPI or Bank Transfer",
-        body: "Scan our official Foundation UPI QR or transfer via NEFT/IMPS/RTGS to our AU Small Finance Bank account.",
+        title: "Pay through Razorpay",
+        body: "Select Donate and complete payment through Razorpay. For a direct transfer, choose “Use bank transfer instead” and follow the bank instructions.",
       },
       {
         step: "03",
-        title: "Email Your UTR Reference",
-        body: "Enter your 12-digit UTR number in Step 3 and send the pre-filled confirmation email to our team.",
+        title: "Save your confirmation",
+        body: "After Razorpay payment, download your receipt. No UTR email is needed. For a direct bank or QR transfer, enter the reference and select “Email transfer details” to send it to our team.",
       },
     ],
     highlightsTitle: "Open & Verified Records",
@@ -1086,15 +1086,15 @@ export const uiEn = {
       },
       {
         eyebrow: "Donor Privacy",
-        title: "Your Details Stay Safe",
-        body: "Your PAN, address, and phone number are used only to make your tax receipt and are never shared with anyone else.",
+        title: "Protect your details",
+        body: "Use the 80G form for PAN and address details. Please keep these details out of payment references and support emails.",
       },
     ],
     faqsTitle: "80G & Receipt FAQs",
     faqs: [
       {
         q: "How long does it take to get my 80G certificate?",
-        a: "Once you email your UTR number, PAN, and postal address, our team verifies the credit in our bank and emails your receipt within a few working days.",
+        a: "Our team reviews the payment and your request before sending an eligible certificate by email. For an update, share your Razorpay payment ID or direct transfer reference with us.",
       },
       {
         q: "Can I get an 80G receipt for donating food or clothes?",
@@ -1102,7 +1102,7 @@ export const uiEn = {
       },
       {
         q: "What if I forgot to ask for 80G while donating?",
-        a: "Just email shrimatianitadevi.foundation16@gmail.com with your payment date, amount, UTR number, PAN, and postal address so we can help.",
+        a: "Email shrimatianitadevi.foundation16@gmail.com with the date, amount and Razorpay payment ID or bank reference. We’ll explain how to provide the details for your request.",
       },
     ],
     csrChecklistTitle: "Simple Checklist for CSR & Company Donors",
