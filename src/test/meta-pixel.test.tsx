@@ -147,6 +147,7 @@ describe("Donation-only automatic Meta tracking with opt-out", () => {
       release();
       await delivery;
       expect(eventCalls("Donate")).toHaveLength(0);
+      expect(eventCalls("Purchase")).toHaveLength(0);
     } finally {
       Reflect.deleteProperty(navigator, "locks");
     }
@@ -163,6 +164,7 @@ describe("Donation-only automatic Meta tracking with opt-out", () => {
     expect(pixel.getMetaContext()).toBeUndefined();
     pixel.trackMetaDonate(result);
     expect(eventCalls("Donate")).toHaveLength(0);
+    expect(eventCalls("Purchase")).toHaveLength(0);
     history.replaceState(null, "", "/donate");
     pixel.trackMetaPage("/donate");
     expect(eventCalls("PageView")).toHaveLength(2);
@@ -270,6 +272,41 @@ describe("Donation-only automatic Meta tracking with opt-out", () => {
     expect(eventCalls("Donate")).toHaveLength(1);
     expect(JSON.stringify(eventCalls("Donate"))).not.toContain("food");
     expect(JSON.stringify(eventCalls("Donate"))).not.toContain("Asha");
+    expect(eventCalls("Purchase")).toEqual([
+      [
+        "trackSingle",
+        id,
+        "Purchase",
+        { value: 501.25, currency: "INR" },
+        { eventID: "pay_sensitive123" },
+      ],
+    ]);
+  });
+  it("reports 1000 paise as INR 10 only for a matching live payment", async () => {
+    window.fbq = vi.fn<(...args: unknown[]) => void>();
+    const paid = { ...result, amount: 1000 };
+    await pixel.trackMetaDonate({
+      ...paid,
+      meta: {
+        eventName: "Donate",
+        eventId: "donate:pay_different",
+        eventTime: 1,
+        value: 10,
+        test: false,
+      },
+    });
+    expect(eventCalls("Purchase")).toHaveLength(0);
+    await pixel.trackMetaDonate(paid);
+    await pixel.trackMetaDonate(paid);
+    expect(eventCalls("Purchase")).toEqual([
+      [
+        "trackSingle",
+        id,
+        "Purchase",
+        { value: 10, currency: "INR" },
+        { eventID: "pay_sensitive123" },
+      ],
+    ]);
   });
   it("rejects non-captured, mismatched, test and invalid-value donations", () => {
     window.fbq = vi.fn<(...args: unknown[]) => void>();
@@ -280,6 +317,7 @@ describe("Donation-only automatic Meta tracking with opt-out", () => {
     pixel.trackMetaDonate({ ...result, receipt: { ...result.receipt!, test: true } });
     pixel.trackMetaDonate({ ...result, amount: 0 });
     expect(eventCalls("Donate")).toEqual([]);
+    expect(eventCalls("Purchase")).toEqual([]);
   });
   it("only emits checkout with backend metadata and does not invent AddPaymentInfo", () => {
     window.fbq = vi.fn<(...args: unknown[]) => void>();
@@ -312,6 +350,7 @@ describe("Donation-only automatic Meta tracking with opt-out", () => {
     pixel.trackMetaDonate(result);
     pixel.trackMetaPage("/about");
     expect(eventCalls("Donate")).toHaveLength(0);
+    expect(eventCalls("Purchase")).toHaveLength(0);
     expect(pixel.getMetaContext()).toBeUndefined();
     expect(document.cookie).not.toMatch(/_fb[pc]=/);
     expect(
