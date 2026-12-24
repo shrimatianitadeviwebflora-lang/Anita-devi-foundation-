@@ -241,6 +241,7 @@ describe("Verified donation CAPI with real SQLite and mocked external providers"
     expect(initial.meta.eventName).toBe("InitiateCheckout");
     expect(calls("InitiateCheckout")[0]!.body.data[0]!["event_id"]).toBe(initial.meta.eventId);
     expect(calls("Donate")).toHaveLength(0);
+    expect(calls("Purchase")).toHaveLength(0);
     captured = true;
     const response = await verify();
     expect(response.status).toBe(200);
@@ -253,6 +254,10 @@ describe("Verified donation CAPI with real SQLite and mocked external providers"
       test: false,
     });
     const donation = calls("Donate")[0]!;
+    expect(calls("Purchase")).toHaveLength(1);
+    expect(calls("Purchase")[0]!.body.data).toEqual([
+      { ...donation.body.data[0], event_name: "Purchase", event_id: payment.id },
+    ]);
     expect(donation.url).toBe("https://graph.facebook.com/v25.0/2202790307779055/events");
     expect(donation.body.data[0]).toMatchObject({
       event_id: paid.meta.eventId,
@@ -283,6 +288,7 @@ describe("Verified donation CAPI with real SQLite and mocked external providers"
       expect(JSON.stringify(providerRequests)).not.toContain(privateValue);
     await Promise.all([verify(), webhook(), webhook()]);
     await request("/api/donations/status", { token });
+    expect(calls("Purchase")).toHaveLength(1);
     expect(calls("Donate")).toHaveLength(1);
     expect(
       db.prepare("SELECT COUNT(*) AS n FROM donations WHERE status='captured'").get()?.["n"],
@@ -297,6 +303,7 @@ describe("Verified donation CAPI with real SQLite and mocked external providers"
     captured = true;
     expect((await verify()).status).toBe(200);
     expect(calls("Donate")).toHaveLength(0);
+    expect(calls("Purchase")).toHaveLength(0);
     const forged = await request("/api/meta/events", {
       ...consent,
       eventName: "Donate",
@@ -306,6 +313,7 @@ describe("Verified donation CAPI with real SQLite and mocked external providers"
     });
     expect(forged.status).toBe(400);
     expect(calls("Donate")).toHaveLength(0);
+    expect(calls("Purchase")).toHaveLength(0);
   });
   it("never sends test payments to production and supports an explicit Test Events code", async () => {
     mode = "test";
@@ -317,6 +325,7 @@ describe("Verified donation CAPI with real SQLite and mocked external providers"
     await request("/api/donations/status", { token });
     expect(calls("Donate")).toHaveLength(1);
     expect(calls("Donate")[0]!.body.test_event_code).toBe("TEST_FIXTURE");
+    expect(calls("Purchase")[0]!.body.test_event_code).toBe("TEST_FIXTURE");
   });
   it("retries transport/rate errors durably with identical time/ID and requires a positive Meta acknowledgement", async () => {
     metaStatus = 429;
@@ -324,6 +333,7 @@ describe("Verified donation CAPI with real SQLite and mocked external providers"
     captured = true;
     await verify();
     const first = calls("Donate")[0]!.body;
+    const firstPurchase = calls("Purchase")[0]!.body;
     expect(
       db.prepare("SELECT state FROM meta_outbox WHERE id='donate:pay_fixture123'").get()?.["state"],
     ).toBe("pending");
@@ -332,6 +342,8 @@ describe("Verified donation CAPI with real SQLite and mocked external providers"
     await Promise.all([flushMeta(store, config), flushMeta(store, config)]);
     expect(calls("Donate")).toHaveLength(2);
     expect(calls("Donate")[1]!.body).toEqual(first);
+    expect(calls("Purchase")).toHaveLength(2);
+    expect(calls("Purchase")[1]!.body).toEqual(firstPurchase);
     expect(
       db.prepare("SELECT state FROM meta_outbox WHERE id='donate:pay_fixture123'").get()?.["state"],
     ).toBe("sent");
@@ -352,7 +364,7 @@ describe("Verified donation CAPI with real SQLite and mocked external providers"
     await flushMeta(store, config);
     expect(
       db.prepare("SELECT COUNT(*) AS n FROM meta_outbox WHERE result='accepted'").get()?.["n"],
-    ).toBe(2);
+    ).toBe(3);
   });
   it("revokes queued data and blocks replay even when a delayed request arrives", async () => {
     metaStatus = 503;
@@ -365,6 +377,7 @@ describe("Verified donation CAPI with real SQLite and mocked external providers"
     metaStatus = 200;
     await flushMeta(store, config);
     expect(calls("Donate")).toHaveLength(0);
+    expect(calls("Purchase")).toHaveLength(0);
     expect(await store.context(String(order["receipt"]))).toBeUndefined();
     const r = await request("/api/meta/events", {
       ...consent,
@@ -384,6 +397,7 @@ describe("Verified donation CAPI with real SQLite and mocked external providers"
     const paid = await verify();
     expect(paid.status).toBe(200);
     expect(calls("Donate")).toHaveLength(0);
+    expect(calls("Purchase")).toHaveLength(0);
     store.enqueue = realEnqueue;
     expect((await request("/api/meta/retry", {})).status).toBe(401);
     expect(
@@ -391,6 +405,38 @@ describe("Verified donation CAPI with real SQLite and mocked external providers"
         .status,
     ).toBe(200);
     expect(calls("Donate")).toHaveLength(1);
+  });
+  it("recovers a partial enqueue without losing or duplicating either event", async () => {
+    await create();
+    captured = true;
+    const enqueue = store.enqueue;
+    store.enqueue = async (id, consentId, body) => {
+      if (id.startsWith("donate:")) throw Error("interrupted after Purchase");
+      await enqueue(id, consentId, body);
+    };
+    expect((await verify()).status).toBe(200);
+    store.enqueue = enqueue;
+    expect(await store.captures()).toHaveLength(1);
+    const response = await request(
+      "/api/meta/retry",
+      {},
+      { authorization: "Bearer fixture-retry-secret" },
+    );
+    expect(response.status).toBe(200);
+    await verify();
+    expect(calls("Purchase")).toHaveLength(1);
+    expect(calls("Donate")).toHaveLength(1);
+    expect(await store.captures()).toHaveLength(0);
+  });
+  it("rejects a client-supplied Purchase event", async () => {
+    const response = await request("/api/meta/events", {
+      ...consent,
+      eventName: "Purchase",
+      eventId: crypto.randomUUID(),
+      eventTime: Math.floor(Date.now() / 1000),
+    });
+    expect(response.status).toBe(400);
+    expect(calls("Purchase")).toHaveLength(0);
   });
   it("retains signature and amount validation before any donation event", async () => {
     await create();
@@ -403,9 +449,11 @@ describe("Verified donation CAPI with real SQLite and mocked external providers"
     });
     expect(r.status).toBe(401);
     expect(calls("Donate")).toHaveLength(0);
+    expect(calls("Purchase")).toHaveLength(0);
     order["currency"] = "USD";
     expect((await verify()).status).toBe(409);
     expect(calls("Donate")).toHaveLength(0);
+    expect(calls("Purchase")).toHaveLength(0);
   });
 });
 
@@ -519,11 +567,13 @@ describe("Page event boundary", () => {
     captured = true;
     expect((await verify()).status).toBe(200);
     expect(calls("Donate")).toHaveLength(0);
+    expect(calls("Purchase")).toHaveLength(0);
     expect(
       (await request("/api/meta/retry", {}, { authorization: "Bearer fixture-retry-secret" }))
         .status,
     ).toBe(200);
     expect(calls("Donate")).toHaveLength(0);
+    expect(calls("Purchase")).toHaveLength(0);
     expect(
       db.prepare("SELECT state,result FROM meta_outbox WHERE id='donate:pay_fixture123'").get(),
     ).toMatchObject({ state: "dead", result: "route_disabled" });

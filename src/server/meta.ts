@@ -4,6 +4,7 @@ import {
   metaCampaignPaths,
   metaPagePaths,
   donationEventId,
+  purchaseForDonation,
   type MetaBrowserEvent,
 } from "../lib/meta";
 import type { MetaStore } from "./meta-store";
@@ -92,6 +93,20 @@ export async function queueMeta(store: MetaStore, context: MetaContext, event: M
     user_data: measurementUserData(context.userData),
     ...(event.value !== undefined ? { custom_data: { value: event.value, currency: "INR" } } : {}),
   };
+  // The existing recovery query searches for a missing donate: row. Insert
+  // Purchase first so a crash between writes still leaves the capture eligible
+  // for recovery. Repeated attempts are safe because the outbox ID is unique.
+  const purchase = purchaseForDonation(event);
+  if (purchase) {
+    await store.enqueue(
+      purchase.eventId,
+      context.consentId,
+      JSON.stringify({
+        event: { ...payload, event_name: purchase.eventName, event_id: purchase.eventId },
+        test: context.test,
+      }),
+    );
+  }
   await store.enqueue(
     event.eventId,
     context.consentId,

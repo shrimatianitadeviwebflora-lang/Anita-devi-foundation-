@@ -4,6 +4,7 @@ import {
   metaCampaignPaths,
   metaPagePaths,
   donationEventId,
+  purchaseForDonation,
   type MetaBrowserEvent,
   type MetaContextInput,
 } from "@/lib/meta";
@@ -244,7 +245,11 @@ function sendBrowser(event: MetaBrowserEvent) {
   try {
     state.pixel("trackSingle", META_PIXEL_ID, event.eventName, data, { eventID: event.eventId });
     state.sent.add(key);
-    if (event.eventName === "Donate" || event.eventName === "InitiateCheckout") {
+    if (
+      event.eventName === "Donate" ||
+      event.eventName === "Purchase" ||
+      event.eventName === "InitiateCheckout"
+    ) {
       try {
         localStorage.setItem(key, "1");
       } catch {
@@ -290,7 +295,7 @@ export function trackMetaCheckout(result: PaymentResult) {
 export async function trackMetaDonate(result: PaymentResult) {
   if (
     !isCapturedDonation(result) ||
-    result.receipt.test ||
+    result.receipt.test !== false ||
     !isMetaTrackingEnabled() ||
     !Number.isSafeInteger(result.amount) ||
     result.amount <= 0 ||
@@ -307,7 +312,16 @@ export async function trackMetaDonate(result: PaymentResult) {
           value: result.amount / 100,
           test: false,
         };
-  const send = () => sendBrowser(event);
+  const send = () => {
+    sendBrowser(event);
+    const purchase = purchaseForDonation(event);
+    if (
+      purchase &&
+      purchase.eventId === result.receipt.paymentId &&
+      purchase.value === result.amount / 100
+    )
+      sendBrowser(purchase);
+  };
   if (navigator.locks) {
     try {
       await navigator.locks.request(event.eventId, { signal: AbortSignal.timeout(1000) }, send);
